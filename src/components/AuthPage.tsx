@@ -4,7 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 import "./auth-page.css";
-import character from "@/assets/auth-character.png";
+import characterAsset from "@/assets/igcloner-hooded-mascot.webp.asset.json";
+
+const character = characterAsset.url;
 
 const GoogleIcon = () => (
   <svg className="g-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -101,7 +103,7 @@ export function AuthPage() {
         <div className="ac-hero">
           <Link to="/" className="ac-brand"><LogoTile /><span>IGCloner</span></Link>
           <Link to="/" className="ac-back"><span aria-hidden="true">←</span> Back to IG-Cloner</Link>
-          <img className="ac-character" src={character} alt="IGCloner character holding floating Instagram and Facebook icons" />
+          <img className="ac-character" src={character} width={1312} height={1199} alt="IGCloner character holding floating Instagram and Facebook icons" />
           <div className="ac-copy">
             {isSignin ? (
               <>

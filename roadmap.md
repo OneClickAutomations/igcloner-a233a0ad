@@ -127,3 +127,6 @@
 ## Landing header and hero — December 5
 - [x] Redesign header and mascot-led hero with light/dark colors; retain existing links and authentication
 - [x] Verify desktop/mobile in both themes and URL sign-in handoff
+
+## Sign-in page mascot — December 5
+- [x] Use the new hooded mascot on the sign-in page and re-fit the layout in both themes
