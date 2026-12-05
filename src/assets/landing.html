@@ -130,20 +130,6 @@ img { max-width: 100%; display: block }
 }
 .section { padding-block: 96px; position: relative; overflow: hidden }
 
-/* ── Gradient blob scene: The Process (#how) — purple/violet dominant ── */
-#how::before {
-  content: '';
-  position: absolute; inset: 0; z-index: 0;
-  background:
-    radial-gradient(ellipse 75% 55% at 15% 25%, rgba(131,58,180,0.52) 0%, transparent 58%),
-    radial-gradient(ellipse 65% 45% at 85% 15%, rgba(247,119,55,0.35) 0%, transparent 52%),
-    radial-gradient(ellipse 55% 55% at 65% 90%, rgba(225,48,108,0.42) 0%, transparent 55%),
-    radial-gradient(ellipse 45% 40% at 5% 80%, rgba(37,117,252,0.28) 0%, transparent 52%),
-    radial-gradient(ellipse 50% 35% at 50% 50%, rgba(193,53,132,0.2) 0%, transparent 60%);
-  pointer-events: none;
-}
-#how .wrap { position: relative; z-index: 1 }
-
 /* ── Gradient blob scene: Clone Modes (#features) — orange/amber dominant ── */
 #features::before {
   content: '';
@@ -459,166 +445,116 @@ img { max-width: 100%; display: block }
 .stat-desc { font-size: 0.8rem; color: var(--text-3); line-height: 1.5; max-width: 160px; margin: 0 auto }
 
 /* ══════════════════════════════════════
-   HOW IT WORKS — 3D LIQUID GLASS CARDS
+   THE PROCESS — illustrated mascot step cards
+   Blue and jade accents are local to this section only.
 ══════════════════════════════════════ */
-.steps-grid {
-  display: grid; grid-template-columns: repeat(4,1fr); gap: 20px;
-  position: relative;
+#how {
+  --pc-section: #0B0C10; --pc-title: #FFFFFF; --pc-text: #C9CBD6; --pc-sub: #B4B7C4;
+  --pc-chev: #F472B6; --pc-shadow: 0 24px 48px -24px #000000CC;
+  background: var(--pc-section); padding-block: 88px;
 }
-/* Connector line between cards */
-.steps-grid::before {
-  content: ''; position: absolute;
-  top: 44px; left: calc(25% - 10px); right: calc(25% - 10px); height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(225,48,108,0.3), rgba(193,53,132,0.3), transparent);
-  pointer-events: none; z-index: 0;
+#how .wrap { max-width: 1320px }
+#how .section-header { margin-bottom: 48px }
+#how .section-headline { font-size: clamp(2rem,4.2vw,3.4rem); line-height: 1.05 }
+#how .section-sub { font-size: clamp(1rem,1.3vw,1.125rem); color: var(--pc-sub) }
+.pc-grad {
+  background: linear-gradient(90deg,#F59E0B,#ED6648 40%,#EC4899);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-
-/* ── 3D LIQUID GLASS STEP CARDS ── */
-.step-card {
-  /* 3D liquid-glass base */
-  position: relative;
-  background: linear-gradient(160deg,
-    rgba(255,255,255,0.09) 0%,
-    rgba(255,255,255,0.03) 40%,
-    rgba(255,255,255,0.015) 100%);
-  border-radius: 18px; padding: 28px 22px;
-  /* Layered box-shadow: ambient depth + key light + rim */
-  box-shadow:
-    0 2px 0 rgba(255,255,255,0.12) inset,
-    0 -1px 0 rgba(0,0,0,0.35) inset,
-    0 8px 32px rgba(0,0,0,0.45),
-    0 2px 8px rgba(0,0,0,0.3),
-    0 32px 64px rgba(0,0,0,0.2);
-  border: 1px solid rgba(255,255,255,0.18);
-  border-bottom-color: rgba(255,255,255,0.06);
-  border-right-color: rgba(255,255,255,0.08);
-  backdrop-filter: blur(28px) saturate(1.8) brightness(1.1);
-  -webkit-backdrop-filter: blur(28px) saturate(1.8) brightness(1.1);
-  transform-style: preserve-3d;
-  transform: perspective(900px) rotateX(0deg) translateZ(0);
-  transition: transform 0.35s cubic-bezier(.22,1,.36,1),
-              box-shadow 0.35s cubic-bezier(.22,1,.36,1),
-              border-color 0.2s;
-  overflow: hidden;
+.pc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 28px }
+.pc-step { position: relative; min-width: 0 }
+.pc-1 { --pc-a: #2563EB; --pc-b: #38BDF8; --pc-deep: #07162E; --pc-label: #A9D4FF }
+.pc-2 { --pc-a: #A855F7; --pc-b: #DB2777; --pc-deep: #210D2D; --pc-label: #F3B4EC }
+.pc-3 { --pc-a: #F59E0B; --pc-b: #EA580C; --pc-deep: #301508; --pc-label: #FCD08A }
+.pc-4 { --pc-a: #10B981; --pc-b: #34D399; --pc-deep: #05251D; --pc-label: #8CF0C4 }
+.pc-card {
+  position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 22px; isolation: isolate;
+  background: linear-gradient(180deg, var(--pc-deep) 0%, color-mix(in srgb, var(--pc-deep) 55%, #0B0C10) 100%);
+  border: 1px solid color-mix(in srgb, var(--pc-b) 42%, transparent);
+  box-shadow: 0 1px 0 #FFFFFF14 inset, var(--pc-shadow), 0 0 32px -18px var(--pc-b);
+  transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s, border-color .35s;
 }
-/* Specular highlight streak across top third */
-.step-card::before {
-  content: '';
-  position: absolute; top: 0; left: 0; right: 0; height: 55%;
-  background: linear-gradient(
-    175deg,
-    rgba(255,255,255,0.17) 0%,
-    rgba(255,255,255,0.06) 45%,
-    rgba(255,255,255,0.00) 100%
-  );
-  border-radius: 18px 18px 0 0;
-  pointer-events: none; z-index: 1;
+.pc-art { position: relative; aspect-ratio: 1 / 1; max-height: 320px; width: 100%; overflow: hidden }
+.pc-art::before {
+  content: ''; position: absolute; inset: 6% 4% 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--pc-a) 62%, transparent), color-mix(in srgb, var(--pc-b) 22%, transparent) 60%, transparent);
+  opacity: .8; transition: opacity .35s;
 }
-/* Refraction edge — iridescent bottom rim */
-.step-card::after {
-  content: '';
-  position: absolute; bottom: 0; left: 8px; right: 8px; height: 1px;
-  background: linear-gradient(90deg,
-    transparent,
-    rgba(247,119,55,0.4),
-    rgba(225,48,108,0.5),
-    rgba(193,53,132,0.4),
-    transparent
-  );
-  pointer-events: none; z-index: 1;
+.pc-art img {
+  position: relative; z-index: 1; display: block; width: 100%; height: 100%;
+  object-fit: contain; object-position: center bottom; padding: 44px 6px 0;
+  -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent);
+  transform-origin: 50% 100%; transition: transform .5s cubic-bezier(.22,1,.36,1);
 }
-
-/* Light mode step cards — translucent warm glass over cream */
+.pc-n {
+  position: absolute; top: 16px; left: 16px; z-index: 2;
+  font-family: var(--font-m); font-size: .72rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--pc-label); padding: 6px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--pc-deep) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pc-b) 45%, transparent);
+}
+.pc-body {
+  position: relative; z-index: 2; padding: 16px 22px 24px; flex: 1;
+  border-top: 1px solid color-mix(in srgb, var(--pc-b) 22%, transparent);
+}
+.pc-title { font-family: var(--font-d); font-size: 1.45rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; color: var(--pc-title); margin: 0 0 6px }
+.pc-text { font-size: .97rem; line-height: 1.5; color: var(--pc-text); margin: 0 }
+/* connectors */
+.pc-step:not(:last-child)::after {
+  content: ''; position: absolute; top: 50%; right: -23px; width: 18px; height: 18px; margin-top: -9px; opacity: .85;
+  background: var(--pc-chev);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5l7 7-7 7M13 5l7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5l7 7-7 7M13 5l7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@media (hover: hover) {
+  .pc-card:hover { transform: translateY(-5px); border-color: color-mix(in srgb, var(--pc-b) 75%, transparent);
+    box-shadow: 0 1px 0 #FFFFFF1F inset, var(--pc-shadow), 0 0 44px -14px var(--pc-b) }
+  .pc-card:hover .pc-art img { transform: scale(1.035) }
+  .pc-card:hover .pc-art::before { opacity: 1 }
+}
+/* entrance */
+.pc-anim .pc-reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .7s cubic-bezier(.22,1,.36,1); transition-delay: calc(var(--pc-i, 0) * 120ms) }
+.pc-anim.pc-in .pc-reveal { opacity: 1; transform: none }
+@keyframes pc-breathe { 0%,100% { opacity: .62 } 50% { opacity: .95 } }
+.pc-art::before { animation: pc-breathe 5.5s ease-in-out infinite; animation-delay: calc(var(--pc-i, 0) * -1.3s) }
+@media (prefers-reduced-motion: reduce) {
+  .pc-anim .pc-reveal { opacity: 1; transform: none }
+  .pc-art::before { animation: none }
+  .pc-card:hover, .pc-card:hover .pc-art img { transform: none }
+}
+/* light mode: tinted surfaces on warm off-white */
+:root[data-theme="light"] #how { --pc-section: #F6F5F3; --pc-title: #17161A; --pc-text: #45424D; --pc-sub: #4B4853; --pc-chev: #C31E6A; --pc-shadow: 0 22px 40px -26px #17161A66 }
+:root[data-theme="light"] .pc-1 { --pc-soft: #DCE9FF; --pc-soft2: #EEF4FF; --pc-label: #1D4ED8 }
+:root[data-theme="light"] .pc-2 { --pc-soft: #F1DCFA; --pc-soft2: #FCE9F3; --pc-label: #A21C6B }
+:root[data-theme="light"] .pc-3 { --pc-soft: #FBE3C0; --pc-soft2: #FFF1E0; --pc-label: #9A3D08 }
+:root[data-theme="light"] .pc-4 { --pc-soft: #CFF1DF; --pc-soft2: #E9FAF1; --pc-label: #04684B }
+:root[data-theme="light"] .pc-card { background: linear-gradient(180deg, var(--pc-soft) 0%, var(--pc-soft2) 100%); border-color: color-mix(in srgb, var(--pc-a) 38%, transparent); box-shadow: 0 1px 0 #FFFFFFCC inset, var(--pc-shadow), 0 2px 6px #17161A14 }
+:root[data-theme="light"] .pc-n { background: #FFFFFFD9; border-color: color-mix(in srgb, var(--pc-a) 40%, transparent) }
+:root[data-theme="light"] .pc-body { border-top-color: color-mix(in srgb, var(--pc-a) 22%, transparent) }
+:root[data-theme="light"] .pc-art::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--pc-a) 38%, transparent), color-mix(in srgb, var(--pc-b) 16%, transparent) 62%, transparent) }
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .step-card {
-    background: linear-gradient(160deg,rgba(255,248,244,0.92) 0%,rgba(255,238,228,0.78) 100%);
-    box-shadow:
-      0 2px 0 rgba(255,255,255,0.9) inset,
-      0 -1px 0 rgba(0,0,0,0.06) inset,
-      0 8px 32px rgba(247,119,55,0.12),
-      0 2px 8px rgba(0,0,0,0.08),
-      0 24px 48px rgba(247,119,55,0.07);
-    border-color: rgba(247,119,55,0.3);
-    border-bottom-color: rgba(247,119,55,0.12);
-  }
-  :root:not([data-theme="dark"]) .step-card:nth-child(2) {
-    background: linear-gradient(160deg,rgba(255,248,251,0.92) 0%,rgba(255,228,240,0.78) 100%);
-    box-shadow: 0 2px 0 rgba(255,255,255,0.9) inset, 0 -1px 0 rgba(0,0,0,0.06) inset, 0 8px 32px rgba(225,48,108,0.12), 0 2px 8px rgba(0,0,0,0.08), 0 24px 48px rgba(225,48,108,0.07);
-    border-color: rgba(225,48,108,0.28); border-bottom-color: rgba(225,48,108,0.10);
-  }
-  :root:not([data-theme="dark"]) .step-card:nth-child(3) {
-    background: linear-gradient(160deg,rgba(253,248,255,0.92) 0%,rgba(245,224,252,0.78) 100%);
-    box-shadow: 0 2px 0 rgba(255,255,255,0.9) inset, 0 -1px 0 rgba(0,0,0,0.06) inset, 0 8px 32px rgba(193,53,132,0.12), 0 2px 8px rgba(0,0,0,0.08), 0 24px 48px rgba(193,53,132,0.07);
-    border-color: rgba(193,53,132,0.26); border-bottom-color: rgba(193,53,132,0.10);
-  }
-  :root:not([data-theme="dark"]) .step-card:nth-child(4) {
-    background: linear-gradient(160deg,rgba(244,255,250,0.92) 0%,rgba(212,249,232,0.78) 100%);
-    box-shadow: 0 2px 0 rgba(255,255,255,0.9) inset, 0 -1px 0 rgba(0,0,0,0.06) inset, 0 8px 32px rgba(37,211,102,0.12), 0 2px 8px rgba(0,0,0,0.08), 0 24px 48px rgba(37,211,102,0.07);
-    border-color: rgba(37,211,102,0.28); border-bottom-color: rgba(37,211,102,0.10);
-  }
+  :root:not([data-theme="dark"]) #how { --pc-section: #F6F5F3; --pc-title: #17161A; --pc-text: #45424D; --pc-sub: #4B4853; --pc-chev: #C31E6A; --pc-shadow: 0 22px 40px -26px #17161A66 }
+  :root:not([data-theme="dark"]) .pc-1 { --pc-soft: #DCE9FF; --pc-soft2: #EEF4FF; --pc-label: #1D4ED8 }
+  :root:not([data-theme="dark"]) .pc-2 { --pc-soft: #F1DCFA; --pc-soft2: #FCE9F3; --pc-label: #A21C6B }
+  :root:not([data-theme="dark"]) .pc-3 { --pc-soft: #FBE3C0; --pc-soft2: #FFF1E0; --pc-label: #9A3D08 }
+  :root:not([data-theme="dark"]) .pc-4 { --pc-soft: #CFF1DF; --pc-soft2: #E9FAF1; --pc-label: #04684B }
+  :root:not([data-theme="dark"]) .pc-card { background: linear-gradient(180deg, var(--pc-soft) 0%, var(--pc-soft2) 100%); border-color: color-mix(in srgb, var(--pc-a) 38%, transparent); box-shadow: 0 1px 0 #FFFFFFCC inset, var(--pc-shadow), 0 2px 6px #17161A14 }
+  :root:not([data-theme="dark"]) .pc-n { background: #FFFFFFD9; border-color: color-mix(in srgb, var(--pc-a) 40%, transparent) }
+  :root:not([data-theme="dark"]) .pc-body { border-top-color: color-mix(in srgb, var(--pc-a) 22%, transparent) }
+  :root:not([data-theme="dark"]) .pc-art::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--pc-a) 38%, transparent), color-mix(in srgb, var(--pc-b) 16%, transparent) 62%, transparent) }
 }
-:root[data-theme="light"] .step-card {
-  background: linear-gradient(160deg,rgba(255,248,244,0.92) 0%,rgba(255,238,228,0.78) 100%);
-  box-shadow:
-    0 2px 0 rgba(255,255,255,0.9) inset,
-    0 -1px 0 rgba(0,0,0,0.06) inset,
-    0 8px 32px rgba(247,119,55,0.12),
-    0 2px 8px rgba(0,0,0,0.08),
-    0 24px 48px rgba(247,119,55,0.07);
-  border-color: rgba(247,119,55,0.3);
-  border-bottom-color: rgba(247,119,55,0.12);
+@media (max-width: 1099px) {
+  .pc-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px }
+  .pc-step::after { display: none }
 }
-:root[data-theme="light"] .step-card:nth-child(2) {
-  background: linear-gradient(160deg,rgba(255,248,251,0.92) 0%,rgba(255,228,240,0.78) 100%);
-  box-shadow: 0 2px 0 rgba(255,255,255,0.9) inset, 0 -1px 0 rgba(0,0,0,0.06) inset, 0 8px 32px rgba(225,48,108,0.12), 0 2px 8px rgba(0,0,0,0.08), 0 24px 48px rgba(225,48,108,0.07);
-  border-color: rgba(225,48,108,0.28); border-bottom-color: rgba(225,48,108,0.10);
-}
-:root[data-theme="light"] .step-card:nth-child(3) {
-  background: linear-gradient(160deg,rgba(253,248,255,0.92) 0%,rgba(245,224,252,0.78) 100%);
-  box-shadow: 0 2px 0 rgba(255,255,255,0.9) inset, 0 -1px 0 rgba(0,0,0,0.06) inset, 0 8px 32px rgba(193,53,132,0.12), 0 2px 8px rgba(0,0,0,0.08), 0 24px 48px rgba(193,53,132,0.07);
-  border-color: rgba(193,53,132,0.26); border-bottom-color: rgba(193,53,132,0.10);
-}
-:root[data-theme="light"] .step-card:nth-child(4) {
-  background: linear-gradient(160deg,rgba(244,255,250,0.92) 0%,rgba(212,249,232,0.78) 100%);
-  box-shadow: 0 2px 0 rgba(255,255,255,0.9) inset, 0 -1px 0 rgba(0,0,0,0.06) inset, 0 8px 32px rgba(37,211,102,0.12), 0 2px 8px rgba(0,0,0,0.08), 0 24px 48px rgba(37,211,102,0.07);
-  border-color: rgba(37,211,102,0.28); border-bottom-color: rgba(37,211,102,0.10);
-}
-
-/* 3D hover lift */
-.step-card:hover {
-  transform: perspective(900px) rotateX(5deg) translateY(-10px) translateZ(14px);
-  box-shadow:
-    0 2px 0 rgba(255,255,255,0.18) inset,
-    0 -1px 0 rgba(0,0,0,0.4) inset,
-    0 20px 60px rgba(0,0,0,0.55),
-    0 6px 16px rgba(0,0,0,0.35),
-    0 48px 80px rgba(0,0,0,0.22),
-    0 0 0 1px rgba(225,48,108,0.3);
-  border-color: rgba(255,255,255,0.28);
-  border-bottom-color: rgba(225,48,108,0.2);
-}
-
-.step-icon {
-  width: 44px; height: 44px; border-radius: 12px;
-  display: flex; align-items: center; justify-content: center;
-  margin-bottom: 16px; position: relative; z-index: 2;
-}
-.si-a { background: linear-gradient(135deg,#F77737,#E1306C) }
-.si-b { background: linear-gradient(135deg,#E1306C,#C13584) }
-.si-c { background: linear-gradient(135deg,#C13584,#833AB4) }
-.si-d { background: linear-gradient(135deg,#25D366,#1aab53) }
-.step-n {
-  font-family: var(--font-m); font-size: 0.68rem; letter-spacing: .1em;
-  text-transform: uppercase; color: var(--text-3); display: block; margin-bottom: 10px;
-  position: relative; z-index: 2;
-}
-.step-title {
-  font-family: var(--font-d); font-size: 1.05rem; font-weight: 700;
-  letter-spacing: -.02em; margin-bottom: 10px; position: relative; z-index: 2;
-}
-.step-text {
-  font-size: 0.84rem; color: var(--text-2); line-height: 1.65;
-  position: relative; z-index: 2;
+@media (max-width: 599px) {
+  #how { padding-block: 60px }
+  #how .section-header { margin-bottom: 32px }
+  .pc-grid { grid-template-columns: 1fr; gap: 16px }
+  .pc-art { aspect-ratio: 4 / 3; max-height: 270px }
+  .pc-art img { padding-top: 20px }
+  .pc-body { padding: 14px 20px 20px }
 }
 
 /* ══════════════════════════════════════
@@ -922,8 +858,6 @@ img { max-width: 100%; display: block }
   .nav-links { display: none }
   .hamburger { display: flex }
   .stats-grid { grid-template-columns: repeat(2,1fr) }
-  .steps-grid { grid-template-columns: repeat(2,1fr) }
-  .steps-grid::before { display: none }
   .features-grid { grid-template-columns: 1fr }
   .demo-inner { grid-template-columns: 1fr; gap: 44px }
   .demo-text .section-headline,
@@ -935,7 +869,6 @@ img { max-width: 100%; display: block }
 }
 @media (max-width: 600px) {
   .stats-grid { grid-template-columns: 1fr }
-  .steps-grid { grid-template-columns: 1fr }
   .url-box { flex-direction: column; align-items: stretch; padding: 10px }
   .url-input { font-size: 0.9rem }
   .url-btn { width: 100%; text-align: center }
@@ -1319,59 +1252,64 @@ img { max-width: 100%; display: block }
 </section>
 
 <!-- ── HOW IT WORKS ── -->
-<section class="section" id="how">
+<section class="section" id="how" aria-labelledby="how-title">
   <div class="wrap">
-    <div class="section-header">
+    <div class="section-header pc-reveal">
       <span class="section-label">the process</span>
-      <h2 class="section-headline">Four steps. Infinite content.</h2>
-      <p class="section-sub">From a URL to a fully developed content angle in under 60 seconds.</p>
+      <h2 class="section-headline" id="how-title">Four steps. <span class="pc-grad">Infinite content.</span></h2>
+      <p class="section-sub">From inspiration to ready-to-publish content.</p>
     </div>
-    <div class="steps-grid">
-      <div class="step-card">
-        <div class="step-icon si-a">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2L22 7V17L12 22L2 17V7L12 2Z" stroke="white" stroke-width="1.4" fill="none"/>
-            <circle cx="12" cy="12" r="3" fill="white"/>
-          </svg>
-        </div>
-        <span class="step-n">step 01</span>
-        <div class="step-title">Drop a URL</div>
-        <p class="step-text">Paste any public Instagram post, Reel, Carousel, or Facebook video. Our engine fetches and processes it in seconds.</p>
-      </div>
-      <div class="step-card">
-        <div class="step-icon si-b">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="white" stroke-width="1.4" fill="none"/>
-            <path d="M7 9h10M7 12h7M7 15h5" stroke="white" stroke-width="1.3" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <span class="step-n">step 02</span>
-        <div class="step-title">Analyze &amp; decode</div>
-        <p class="step-text">AI breaks down the hook, format, caption structure, emotional triggers, and exactly why the algorithm rewarded it.</p>
-      </div>
-      <div class="step-card">
-        <div class="step-icon si-c">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M4 12l5 5L20 7" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </div>
-        <span class="step-n">step 03</span>
-        <div class="step-title">Pick your angle</div>
-        <p class="step-text">Choose from three clone strategies — each built for a different goal, from quick wins to fully original concepts.</p>
-      </div>
-      <div class="step-card">
-        <div class="step-icon si-d">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M12 3v9l6 3" stroke="white" stroke-width="1.4" stroke-linecap="round"/>
-            <circle cx="12" cy="12" r="9" stroke="white" stroke-width="1.3" fill="none"/>
-          </svg>
-        </div>
-        <span class="step-n">step 04</span>
-        <div class="step-title">Generate &amp; post</div>
-        <p class="step-text">Get your complete script, caption, hook variations, and posting guidance — ready to shoot or schedule immediately.</p>
-      </div>
-    </div>
+    <ol class="pc-grid">
+      <li class="pc-step pc-1 pc-reveal" style="--pc-i:1">
+        <article class="pc-card">
+          <div class="pc-art"><img src="__PROCESS_01__" alt="IGCloner mascot holding floating Instagram and Facebook icons and a link symbol above his open palm" width="880" height="880" loading="lazy" decoding="async"></div>
+          <span class="pc-n">Step 01</span>
+          <div class="pc-body">
+            <h3 class="pc-title">Drop a URL</h3>
+            <p class="pc-text">Paste any supported social link.</p>
+          </div>
+        </article>
+      </li>
+      <li class="pc-step pc-2 pc-reveal" style="--pc-i:2">
+        <article class="pc-card">
+          <div class="pc-art"><img src="__PROCESS_02__" alt="IGCloner mascot studying charts on a glowing glass tablet" width="880" height="880" loading="lazy" decoding="async"></div>
+          <span class="pc-n">Step 02</span>
+          <div class="pc-body">
+            <h3 class="pc-title">Analyze &amp; Decode</h3>
+            <p class="pc-text">Discover what makes content work.</p>
+          </div>
+        </article>
+      </li>
+      <li class="pc-step pc-3 pc-reveal" style="--pc-i:3">
+        <article class="pc-card">
+          <div class="pc-art"><img src="__PROCESS_03__" alt="IGCloner mascot choosing between a floating photo post, carousel and video" width="880" height="880" loading="lazy" decoding="async"></div>
+          <span class="pc-n">Step 03</span>
+          <div class="pc-body">
+            <h3 class="pc-title">Pick Your Angle</h3>
+            <p class="pc-text">Turn inspiration into original ideas.</p>
+          </div>
+        </article>
+      </li>
+      <li class="pc-step pc-4 pc-reveal" style="--pc-i:4">
+        <article class="pc-card">
+          <div class="pc-art"><img src="__PROCESS_04__" alt="IGCloner mascot at a laptop with send, video and calendar symbols beside him" width="880" height="880" loading="lazy" decoding="async"></div>
+          <span class="pc-n">Step 04</span>
+          <div class="pc-body">
+            <h3 class="pc-title">Generate &amp; Post</h3>
+            <p class="pc-text">Create, schedule, and publish.</p>
+          </div>
+        </article>
+      </li>
+    </ol>
   </div>
+  <script>
+  (function(){
+    var s=document.getElementById('how'); if(!s||!('IntersectionObserver' in window)) return;
+    s.classList.add('pc-anim');
+    var io=new IntersectionObserver(function(e){ if(e.some(function(x){return x.isIntersecting})){ s.classList.add('pc-in'); io.disconnect(); } },{threshold:0.12});
+    io.observe(s);
+  })();
+  </script>
 </section>
 
 <!-- ── FEATURES / CLONE MODES ── -->

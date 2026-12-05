@@ -3,6 +3,10 @@ import { rememberPendingSourceUrl } from "@/lib/pending-source-url";
 import { useNavigate } from "@tanstack/react-router";
 import heroMascot from "@/assets/igcloner-hooded-mascot.webp.asset.json";
 import landingHtml from "@/assets/landing.html?raw";
+import process01 from "@/assets/process/process-01-drop-url.webp.asset.json";
+import process02 from "@/assets/process/process-02-analyze.webp.asset.json";
+import process03 from "@/assets/process/process-03-pick-angle.webp.asset.json";
+import process04 from "@/assets/process/process-04-publish.webp.asset.json";
 import creator0 from "@/assets/creator-portrait-0.jpg.asset.json";
 import creator1 from "@/assets/creator-portrait-1.jpg.asset.json";
 import creator2 from "@/assets/creator-portrait-2.jpg.asset.json";
@@ -36,7 +40,10 @@ document.addEventListener('click', function(e) {
 // delegator in that case so anchor smooth-scroll and link bubbling still work.
 const landingWithPortraits = [creator0, creator1, creator2, creator3].reduce(
   (html, portrait, index) => html.replace(`__CREATOR_PORTRAIT_${index}__`, portrait.url),
-  landingHtml.replace("__HERO_MASCOT__", heroMascot.url),
+  [process01, process02, process03, process04].reduce(
+    (html, art, index) => html.replace(`__PROCESS_0${index + 1}__`, art.url),
+    landingHtml.replace("__HERO_MASCOT__", heroMascot.url),
+  ),
 );
 const srcDoc = /<\/body>/i.test(landingWithPortraits)
   ? landingWithPortraits.replace(/<\/body>/i, `${clickScript}</body>`)
