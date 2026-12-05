@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import heroMascot from "@/assets/auth-character.png";
 import landingHtml from "@/assets/landing.html?raw";
 import creator0 from "@/assets/creator-portrait-0.jpg.asset.json";
 import creator1 from "@/assets/creator-portrait-1.jpg.asset.json";
@@ -34,7 +35,7 @@ document.addEventListener('click', function(e) {
 // delegator in that case so anchor smooth-scroll and link bubbling still work.
 const landingWithPortraits = [creator0, creator1, creator2, creator3].reduce(
   (html, portrait, index) => html.replace(`__CREATOR_PORTRAIT_${index}__`, portrait.url),
-  landingHtml,
+  landingHtml.replace("__HERO_MASCOT__", heroMascot),
 );
 const srcDoc = /<\/body>/i.test(landingWithPortraits)
   ? landingWithPortraits.replace(/<\/body>/i, `${clickScript}</body>`)

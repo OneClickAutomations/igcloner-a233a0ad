@@ -123,3 +123,7 @@
 - [x] Remove OAuth homepage detour and duplicate dashboard reads; signed-in navigation and dashboard tests checked
 - [x] Diagnose DfNangbBYRX failure: published Apify 401 and read-only platform credential probe confirm invalid token; normalize URLs, test cases, prevent debit on invalid keys, and verify signed-in recovery button
 - [ ] Capture the reported reel cover/caption/metrics — blocked by invalid platform APIFY_TOKEN and no owner Apify key; requires a valid key in Settings → API Keys
+
+## Landing header and hero — December 5
+- [x] Redesign header and mascot-led hero with light/dark colors; retain existing links and authentication
+- [x] Verify desktop/mobile in both themes and URL sign-in handoff

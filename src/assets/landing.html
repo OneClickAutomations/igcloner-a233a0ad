@@ -1,7 +1,7 @@
 <title>IGCloner</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Syne:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap">
 
 <style>
 /*
@@ -48,7 +48,7 @@
   --text-3: rgba(242,240,236,0.32);
 
   --font-d: 'Syne', system-ui, sans-serif;
-  --font-b: 'Inter', system-ui, sans-serif;
+  --font-b: 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-m: 'DM Mono', ui-monospace, monospace;
 
   color-scheme: dark;
@@ -209,171 +209,72 @@ img { max-width: 100%; display: block }
 /* ══════════════════════════════════════
    NAV
 ══════════════════════════════════════ */
-.nav {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-  background: rgba(9,9,11,0.72);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  border-bottom: 1px solid var(--divider);
-  transition: background 0.3s;
+/* Theme-specific header and hero roles; the remainder of the page is unchanged. */
+:root {
+  --hero-bg: #0A0A13; --hero-ink: #F8FAFC; --hero-muted: #C9C3D3;
+  --hero-accent: #F59E0B; --hero-line: #39313F; --hero-input: #FFFFFF;
+  --hero-input-ink: #101116; --hero-input-muted: #655773; --hero-button-ink: #FFFFFF;
+  --hero-button: linear-gradient(105deg,#C84328,#B51D70);
+  --hero-light: radial-gradient(ellipse at 65% 48%,#6B21A866,transparent 67%);
+  --hero-shadow: 0 18px 45px -18px #00000070;
+  --hero-focus: #EC4899; --hero-warm: #F59E0B;
 }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) .nav { background: rgba(250,250,248,0.82) }
+:root[data-theme="light"] {
+  --hero-bg: #FCFAFB; --hero-ink: #101116; --hero-muted: #504657;
+  --hero-accent: #C31E6A; --hero-line: #DDD4DF;
+  --hero-light: radial-gradient(ellipse at 65% 48%,#E254C480,#F2C7F480 40%,transparent 72%);
+  --hero-shadow: 0 18px 45px -18px #5A145038;
 }
-:root[data-theme="light"] .nav { background: rgba(250,250,248,0.82) }
-:root[data-theme="dark"] .nav { background: rgba(9,9,11,0.72) }
-.nav-inner {
-  display: flex; align-items: center; gap: 32px;
-  max-width: 1140px; margin: 0 auto; height: 58px;
-  padding-left: max(24px, env(safe-area-inset-left, 0px));
-  padding-right: max(24px, env(safe-area-inset-right, 0px));
-}
-.logo {
-  display: flex; align-items: center; gap: 9px;
-  font-family: var(--font-d); font-size: 1.05rem; font-weight: 700;
-  letter-spacing: -.02em; flex-shrink: 0; cursor: pointer;
-}
-.logo-mark {
-  width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg,#F77737,#E1306C 55%,#C13584);
-}
-.nav-links {
-  display: flex; gap: 28px; list-style: none; margin-right: auto;
-}
-.nav-links li a {
-  font-size: 0.86rem; font-weight: 500; color: var(--text-2);
-  transition: color 0.18s;
-}
-.nav-links li a:hover { color: var(--text-1) }
-.nav-actions { display: flex; align-items: center; gap: 10px; margin-left: auto }
-.theme-btn {
-  width: 34px; height: 34px; border-radius: 8px;
-  background: var(--glass-bg); border: 1px solid var(--glass-border);
-  color: var(--text-2); cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  transition: color 0.18s, border-color 0.18s;
-}
-.theme-btn:hover { color: var(--text-1); border-color: rgba(255,255,255,0.18) }
-.hamburger {
-  display: none; flex-direction: column; gap: 5px;
-  background: none; border: none; cursor: pointer; padding: 4px;
-}
-.hamburger span {
-  display: block; width: 20px; height: 1.5px;
-  background: var(--text-2); border-radius: 2px;
-}
-
-/* ══════════════════════════════════════
-   HERO
-══════════════════════════════════════ */
-.hero {
-  position: relative; padding-top: 130px; padding-bottom: 80px; overflow: hidden;
-}
-.blob {
-  position: absolute; border-radius: 50%;
-  filter: blur(80px); pointer-events: none; z-index: 0;
-}
-.blob-1 {
-  width: 540px; height: 540px; top: -120px; left: -140px;
-  background: radial-gradient(circle, rgba(247,119,55,0.14), transparent 70%);
-}
-.blob-2 {
-  width: 480px; height: 480px; top: 60px; right: -100px;
-  background: radial-gradient(circle, rgba(193,53,132,0.12), transparent 70%);
-}
-.blob-3 {
-  width: 300px; height: 300px; bottom: 0; left: 50%;
-  background: radial-gradient(circle, rgba(225,48,108,0.09), transparent 70%);
-}
-.hero-inner {
-  position: relative; z-index: 1; text-align: center;
-  max-width: 780px; margin: 0 auto;
-  display: flex; flex-direction: column; align-items: center; gap: 22px;
-}
-.hero-eyebrow {
-  display: inline-flex; align-items: center; gap: 9px;
-  font-family: var(--font-m); font-size: 0.72rem; letter-spacing: .1em;
-  text-transform: uppercase; color: var(--text-3);
-  background: var(--glass-bg); border: 1px solid var(--glass-border);
-  padding: 7px 14px; border-radius: 100px;
-}
-.pulse {
-  width: 7px; height: 7px; border-radius: 50%; background: #25D366;
-  animation: pulse 1.8s ease-in-out infinite;
-  box-shadow: 0 0 0 0 rgba(37,211,102,0.5);
-}
-@keyframes pulse {
-  0%,100% { box-shadow: 0 0 0 0 rgba(37,211,102,0.5) }
-  50% { box-shadow: 0 0 0 6px rgba(37,211,102,0) }
-}
-.hero-headline {
-  font-family: var(--font-d); font-size: clamp(2.5rem,5vw,4.2rem);
-  font-weight: 800; letter-spacing: -.04em; line-height: 1.05;
-  text-wrap: balance;
-}
-.hero-sub {
-  font-size: 1.05rem; color: var(--text-2); line-height: 1.75;
-  max-width: 600px;
-}
-
-/* ── URL INPUT ── */
-.url-box {
-  width: 100%; max-width: 560px;
-  background: var(--surface); border: 1.5px solid var(--glass-border);
-  border-radius: 14px; padding: 6px 6px 6px 16px;
-  display: flex; align-items: center; gap: 10px;
-  box-shadow: 0 0 0 4px var(--accent-dim), 0 2px 24px rgba(0,0,0,0.3);
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-.url-box:focus-within {
-  border-color: rgba(225,48,108,0.45);
-  box-shadow: 0 0 0 4px rgba(225,48,108,0.10), 0 2px 24px rgba(0,0,0,0.3);
-}
-.url-icon { color: var(--text-3); flex-shrink: 0; display: flex; align-items: center }
-.url-input {
-  flex: 1; background: none; border: none; outline: none;
-  font-family: var(--font-b); font-size: 0.92rem; color: var(--text-1); min-width: 0;
-}
-.url-input::placeholder { color: var(--text-3) }
-.url-btn {
-  flex-shrink: 0;
-  background: linear-gradient(135deg,#F77737,#E1306C 55%,#C13584);
-  color: #fff; font-family: var(--font-b); font-weight: 600;
-  font-size: 0.86rem; padding: 10px 20px; border-radius: 9px;
-  border: none; cursor: pointer; white-space: nowrap;
-  transition: opacity 0.18s;
-}
-.url-btn:hover { opacity: 0.88 }
-.url-platforms {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
-}
-.url-platform-badge {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 1rem; line-height: 1.5; font-weight: 500; color: var(--text-1);
-  font-family: var(--font-b);
-}
-.hero-trust {
-  display: flex; align-items: center; gap: 14px;
-  padding: 12px 20px; border-radius: 100px;
-  background: var(--glass-bg); border: 1px solid var(--glass-border);
-}
-.trust-ava-row { display: flex; flex-shrink: 0; padding-left: 0 }
-.trust-ava { border-radius: 50%; width: 44px; height: 44px; object-fit: cover; border: 2px solid var(--surface); display: block }
-.trust-ava + .trust-ava { margin-left: -10px }
-.trust-text { font-size: 0.9375rem; line-height: 1.6; color: var(--text-1) }
-.url-platform-badge { gap: 10px }
-.url-platform-badge svg { width: 26px; height: 26px; flex-shrink: 0; color: var(--ig-rose) }
-.url-platform-badge:last-child svg { color: var(--ig-violet) }
-.hero-trust { background: var(--surface); border-color: var(--divider); gap: 12px; padding: 8px 14px; max-width: 100%; box-sizing: border-box }
+.nav { position: sticky; top: 0; z-index: 100; background: var(--hero-bg); border-bottom: 1px solid var(--hero-line); }
+.nav-inner { display: flex; align-items: center; gap: 40px; max-width: 1440px; height: 80px; margin: auto; padding: 0 40px; }
+.logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-d); font-size: 23px; font-weight: 800; letter-spacing: 0; color: var(--hero-ink); flex-shrink: 0; }
+.logo-mark { width: 40px; height: 40px; flex-shrink: 0; }
+.logo-mark img { width: 100%; height: 100%; }
+.nav-links { display: flex; gap: 28px; list-style: none; margin-left: auto; }
+.nav-links li a { font-size: 14px; font-weight: 600; color: var(--hero-muted); }
+.nav-links li a:hover { color: var(--hero-accent); }
+.nav-actions { display: flex; align-items: center; gap: 12px; }
+.theme-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--hero-bg); border: 1px solid var(--hero-line); color: var(--hero-ink); cursor: pointer; display: grid; place-items: center; }
+.nav .btn-ghost { color: var(--hero-ink) !important; -webkit-text-fill-color: var(--hero-ink); border: 0; padding: 10px; font-weight: 600; }
+.nav .btn-nav-cta { background: var(--hero-button); color: var(--hero-button-ink); min-height: 42px; border-radius: 999px; padding: 0 22px; }
+.hamburger { display: none; flex-direction: column; gap: 5px; background: none; border: 0; cursor: pointer; padding: 10px; }
+.hamburger span { width: 20px; height: 2px; background: var(--hero-ink); }
+.hero { position: relative; isolation: isolate; background: var(--hero-bg); overflow: hidden; padding: 0; color: var(--hero-ink); }
+.hero .wrap { max-width: 1440px; padding: 0 40px; }
+.hero-layout { position: relative; display: grid; grid-template-columns: 55% 45%; align-items: center; min-height: 540px; }
+.hero-inner { position: relative; z-index: 2; text-align: left; padding: 52px 0; max-width: 690px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
+.hero-eyebrow { color: var(--hero-accent); font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+.hero-headline { font-family: "Archivo Black", sans-serif; font-size: 56px; font-weight: 800; letter-spacing: 0; line-height: 1.06; text-wrap: balance; }
+.hero-headline span { color: var(--hero-accent); }
+.hero-sub { color: var(--hero-muted); font-size: 17px; line-height: 1.75; max-width: 500px; }
+.hero-art { position: relative; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; min-width: 0; }
+.hero-art::before { content: ''; position: absolute; inset: -8% -25% -5% -15%; background: var(--hero-light); pointer-events: none; }
+.hero-art::after { content: '»'; position: absolute; z-index: 0; top: 9%; right: -10%; font-family: var(--font-d); font-size: 410px; line-height: 1; color: var(--hero-accent); opacity: .08; pointer-events: none; }
+.hero-art img { position: relative; z-index: 1; width: 100%; max-width: 490px; max-height: 540px; object-fit: contain; object-position: bottom; filter: drop-shadow(var(--hero-shadow)); }
+.hero .url-box { width: 100%; max-width: 600px; display: flex; align-items: center; gap: 10px; background: var(--hero-input); border: 1px solid var(--hero-line); border-radius: 999px; padding: 7px 7px 7px 20px; box-shadow: var(--hero-shadow); }
+.hero .url-box:focus-within { outline: 2px solid var(--hero-focus); outline-offset: 3px; }
+.url-icon { color: var(--hero-input-muted); display: flex; flex-shrink: 0; }
+.hero .url-input { width: 100%; min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--hero-input-ink); font: 14px var(--font-b); height: 42px; }
+.hero .url-input::placeholder { color: var(--hero-input-muted); }
+.hero .url-btn { flex-shrink: 0; border: 0; min-height: 46px; padding: 0 20px; border-radius: 999px; background: var(--hero-button); color: var(--hero-button-ink); font: 600 14px var(--font-b); cursor: pointer; white-space: nowrap; }
+.hero .url-btn:hover { opacity: .9; }
+.hero .url-platforms { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.hero .url-platform-badge { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--hero-muted); }
+.hero .url-platform-badge svg { width: 19px; height: 19px; color: var(--hero-accent); }
+.hero-outputs { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--hero-muted); }
+.hero-outputs span::before { content: '✓'; margin-right: 6px; color: var(--hero-accent); }
+.hero-process { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-top: 1px solid var(--hero-line); padding: 22px 0; gap: 20px; }
+.hero-process a { display: flex; align-items: center; gap: 12px; color: var(--hero-ink); font-size: 14px; font-weight: 600; }
+.hero-process a span { color: var(--hero-accent); font-family: var(--font-m); font-size: 12px; }
+.hero :is(a,button):focus-visible,.nav :is(a,button):focus-visible { outline: 2px solid var(--hero-focus); outline-offset: 4px; }
+@media (max-width: 1100px) { .nav-inner { gap: 20px; } .nav-links { gap: 18px; } .hero-headline { font-size: 40px; } .hero-layout { min-height: 480px; } }
+@media (max-width: 900px) { .nav-inner { height: 72px; padding: 0 24px; } .nav-actions { margin-left: auto; } .hero .wrap { padding: 0 24px; } .hero-inner { gap: 20px; } .hero-headline { font-size: 36px; } .hero .url-box { flex-wrap: wrap; border-radius: 24px; padding: 12px; } .hero .url-input { flex-basis: 75%; } .hero .url-btn { width: 100%; } }
 @media (max-width: 600px) {
-  .url-platforms { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; width: 100%; justify-items: center }
-  .url-platforms > span:not(.url-platform-badge) { display: none }
-  .url-platform-badge { font-size: 0.9375rem; min-width: 0 }
-  .hero-trust { flex-direction: column; gap: 6px; border-radius: 16px; padding: 10px 14px; text-align: center; width: auto }
-  .trust-text { font-size: 0.9375rem; max-width: 30ch }
+ .nav-inner { height: 66px; padding: 0 16px; gap: 8px; } .logo { font-size: 19px; gap: 7px; } .logo-mark { width: 32px; height: 32px; } .nav-actions { gap: 5px; } .nav .btn-ghost { display: none; } .nav .btn-nav-cta { font-size: 12px; min-height: 36px; padding: 0 12px; } .theme-btn { width: 34px; height: 34px; }
+ .hero .wrap { padding: 0 20px; } .hero-layout { grid-template-columns: 1fr; min-height: 0; } .hero-inner { padding: 32px 0 0; gap: 16px; } .hero-eyebrow { font-size: 11px; } .hero-headline { font-size: 34px; } .hero-sub { font-size: 15px; line-height: 1.65; } .hero .url-box { flex-direction: row; align-items: center; } .hero .url-platforms { gap: 20px; width: auto; } .hero .url-platform-badge { font-size: 13px; }
+ .hero-art { height: 280px; margin-top: 10px; } .hero-art img { height: 280px; width: auto; } .hero-art::after { font-size: 250px; right: 10%; top: 0; } .hero-process { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding: 20px 0; } .hero-process a { font-size: 12px; }
 }
-.trust-text strong { color: var(--text-1) }
+@media (max-width: 360px) { .hero-headline { font-size: 32px; } .logo { font-size: 16px; } .hamburger { padding: 6px; } }
 
 /* ══════════════════════════════════════
    BRAND STRIP
@@ -1105,18 +1006,12 @@ img { max-width: 100%; display: block }
 ════════════════════════════════════ -->
 <nav class="nav" id="nav">
   <div class="nav-inner">
-    <div class="logo">
-      <div class="logo-mark">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-          <rect x="3" y="3" width="12" height="12" rx="3.5" stroke="white" stroke-width="1.4" fill="none"/>
-          <circle cx="9" cy="9" r="2.5" fill="white"/>
-          <circle cx="13" cy="5" r="1" fill="white"/>
-        </svg>
-      </div>
+    <a class="logo" href="#" aria-label="IGCloner home">
+      <div class="logo-mark"><img src="/favicon.svg" alt="" width="40" height="40"></div>
       IGCloner
-    </div>
+    </a>
     <ul class="nav-links">
-      <li><a href="#features">Modes</a></li>
+      <li><a href="#features">Features</a></li>
       <li><a href="#how">How it works</a></li>
       <li><a href="#pricing">Pricing</a></li>
       <li><a href="#stories">Stories</a></li>
@@ -1130,7 +1025,7 @@ img { max-width: 100%; display: block }
       </button>
       <button class="btn-ghost">Log in</button>
       <button class="btn-nav-cta">Start free</button>
-      <button class="hamburger" id="menuBtn"><span></span><span></span><span></span></button>
+      <button class="hamburger" id="menuBtn" aria-label="Open menu" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
   </div>
 </nav>
@@ -1138,59 +1033,31 @@ img { max-width: 100%; display: block }
 <!-- ════════════════════════════════════
      HERO — centered with URL input
 ════════════════════════════════════ -->
-<section class="hero">
-  <div class="blob blob-1"></div>
-  <div class="blob blob-2"></div>
-  <div class="blob blob-3"></div>
+<section class="hero" aria-labelledby="hero-title">
   <div class="wrap">
-    <div class="hero-inner">
-      <div class="hero-eyebrow">
-        <span class="pulse"></span>
-        Instagram &amp; Facebook intelligence, decoded
-      </div>
-
-      <h1 class="hero-headline">
-        Steal the Strategy.<br>
-        <span class="ig-text">Not the Content.</span>
-      </h1>
-
-      <p class="hero-sub">
-        Drop any Instagram or Facebook URL. Get a complete breakdown of what's working, why it's working, and three AI-generated content angles to outperform the original.
-      </p>
-
-      <!-- ── URL INPUT ── -->
-      <div class="url-box" id="urlBox">
-        <div class="url-icon">
-          <svg width="17" height="17" viewBox="0 0 17 17" fill="none">
-            <path d="M2 8.5C2 4.91 4.91 2 8.5 2S15 4.91 15 8.5 12.09 15 8.5 15 2 12.09 2 8.5z" stroke="currentColor" stroke-width="1.3" fill="none"/>
-            <path d="M2 8.5h13M8.5 2C7 4.5 6.2 6.4 6.2 8.5S7 12.5 8.5 15M8.5 2c1.5 2.5 2.3 4.4 2.3 6.5S10 12.5 8.5 15" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-          </svg>
+    <div class="hero-layout">
+      <div class="hero-inner">
+        <div class="hero-eyebrow">IGCloner · Your creative advantage</div>
+        <h1 class="hero-headline" id="hero-title">Analyze. Clone.<br>Create. Publish.<br><span>Faster with AI.</span></h1>
+        <p class="hero-sub">Turn Instagram and Facebook inspiration into your next original post. Decode the strategy, find fresh ideas, and create content ready to publish.</p>
+        <div class="url-box" id="urlBox">
+          <div class="url-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="m10 13 4-4m-6 6-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4 2 2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" stroke="currentColor" stroke-width="2" transform="translate(1 1)"/></svg></div>
+          <input class="url-input" type="url" placeholder="Paste an Instagram or Facebook URL…" aria-label="Instagram or Facebook post URL" id="urlInput">
+          <button class="url-btn" id="analyzeBtn">Analyze &amp; Create →</button>
         </div>
-        <input class="url-input" type="url" placeholder="Paste an Instagram or Facebook URL…" id="urlInput">
-        <button class="url-btn" id="analyzeBtn"><span>Analyze free →</span></button>
-      </div>
-
-      <div class="url-platforms">
-        <span class="url-platform-badge">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="1.5" y="1.5" width="10" height="10" rx="3" stroke="currentColor" stroke-width="1.2" fill="none"/><circle cx="6.5" cy="6.5" r="2" stroke="currentColor" stroke-width="1.2" fill="none"/><circle cx="9.5" cy="3.5" r=".8" fill="currentColor"/></svg>
-          Instagram posts, Reels &amp; Carousels
-        </span>
-        <span style="color:var(--divider)">·</span>
-        <span class="url-platform-badge">
-          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="1.5" y="1.5" width="10" height="10" rx="2.5" fill="currentColor" opacity=".2"/><path d="M7.5 11V7h1.3l.2-1.5H7.5V4.8c0-.4.2-.7.8-.7h.7V2.8S8.4 2.7 7.8 2.7c-1.2 0-2 .7-2 2v.8H4.5V7h1.3v4" fill="currentColor"/></svg>
-          Facebook posts &amp; videos
-        </span>
-      </div>
-
-      <div class="hero-trust">
-        <div class="trust-ava-row">
-          <img class="trust-ava" src="__CREATOR_PORTRAIT_0__" alt="" width="30" height="30" title="Illustrative creator portrait (stock photo)">
-          <img class="trust-ava" src="__CREATOR_PORTRAIT_1__" alt="" width="30" height="30" title="Illustrative creator portrait (stock photo)">
-          <img class="trust-ava" src="__CREATOR_PORTRAIT_2__" alt="" width="30" height="30" title="Illustrative creator portrait (stock photo)">
-          <img class="trust-ava" src="__CREATOR_PORTRAIT_3__" alt="" width="30" height="30" title="Illustrative creator portrait (stock photo)">
+        <div class="url-platforms">
+          <span class="url-platform-badge"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="7" r="1" fill="currentColor"/></svg>Instagram</span>
+          <span class="url-platform-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 22v-9h3l.5-4H14V7c0-1 .4-2 2-2h2V1h-3c-4 0-6 2-6 6v2H6v4h3v9z"/></svg>Facebook</span>
         </div>
-        <div class="trust-text">Trusted by <strong>1,000+</strong> creators · <strong>8K</strong> posts analyzed</div>
+        <div class="hero-outputs"><span>Images</span><span>Reels</span><span>Carousels</span><span>Videos</span></div>
       </div>
+      <div class="hero-art"><img src="__HERO_MASCOT__" alt="IGCloner hooded mascot holding floating Instagram and Facebook icons" width="704" height="944" fetchpriority="high"></div>
+    </div>
+    <div class="hero-process">
+      <a href="#how"><span>01</span>Decode the strategy</a>
+      <a href="#how"><span>02</span>Find fresh AI ideas</a>
+      <a href="#features"><span>03</span>Create your content</a>
+      <a href="#how"><span>04</span>Publish with confidence</a>
     </div>
   </div>
 </section>
@@ -1709,7 +1576,7 @@ img { max-width: 100%; display: block }
         <ul>
           <li><a href="#how">Documentation</a></li>
           <li><a href="#stories">Creator stories</a></li>
-          <li><a href="#features">Modes</a></li>
+          <li><a href="#features">Features</a></li>
           <li><a href="#pricing">Plans</a></li>
         </ul>
       </div>
@@ -1748,6 +1615,7 @@ function getTheme() {
 function setTheme(t) {
   html.setAttribute('data-theme', t);
   localStorage.setItem('igc-theme', t);
+  localStorage.setItem('igcloner_theme', t);
   themeIcon.innerHTML = t === 'dark'
     ? '<circle cx="7.5" cy="7.5" r="3" stroke="currentColor" stroke-width="1.2"/><path d="M7.5 1v1.2M7.5 12.8V14M1 7.5h1.2M12.8 7.5H14M2.93 2.93l.85.85M11.22 11.22l.85.85M2.93 12.07l.85-.85M11.22 3.78l.85-.85" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>'
     : '<path d="M13 7.5A5.5 5.5 0 1 1 7.5 2a4.5 4.5 0 0 0 5.5 5.5z" fill="currentColor"/>';
@@ -1755,8 +1623,8 @@ function setTheme(t) {
 
 // Init
 try {
-  const saved = localStorage.getItem('igc-theme');
-  if (saved) setTheme(saved);
+  const saved = localStorage.getItem('igcloner_theme') || localStorage.getItem('igc-theme');
+  setTheme(saved || getTheme());
 } catch(e) {}
 
 themeBtn.addEventListener('click', () => {
@@ -1766,9 +1634,7 @@ themeBtn.addEventListener('click', () => {
 /* ── NAV SCROLL BEHAVIOUR ── */
 const nav = document.getElementById('nav');
 window.addEventListener('scroll', () => {
-  nav.style.background = window.scrollY > 20
-    ? 'rgba(9,9,11,0.90)'
-    : '';
+  nav.classList.toggle('scrolled', window.scrollY > 20);
 }, { passive: true });
 
 /* ── ANALYZE BUTTON → navigate to app ── */
@@ -1779,6 +1645,10 @@ document.getElementById('analyzeBtn')?.addEventListener('click', () => {
   } else {
     window.parent.postMessage({ type: 'NAVIGATE_APP' }, '*');
   }
+});
+
+document.getElementById('urlInput')?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') document.getElementById('analyzeBtn')?.click();
 });
 
 /* ── CTA URL INPUT ── */
@@ -1810,24 +1680,27 @@ let mobileMenu = null;
 
 menuBtn?.addEventListener('click', () => {
   menuOpen = !menuOpen;
+  menuBtn.setAttribute('aria-expanded', String(menuOpen));
   if (menuOpen) {
     mobileMenu = document.createElement('div');
     mobileMenu.id = 'mobileMenu';
     Object.assign(mobileMenu.style, {
-      position: 'fixed', top: '60px', left: '0', right: '0',
+      position: 'fixed', top: `${nav.offsetHeight}px`, left: '0', right: '0',
       background: 'var(--surface)', borderBottom: '1px solid var(--divider)',
       padding: '24px', gap: '18px', zIndex: '99'
     });
     mobileMenu.innerHTML = `
-      <a href="#features" style="display:block;padding:10px 0;color:var(--text-1);font-size:1rem;font-family:var(--font-b)">Modes</a>
+      <a href="#features" style="display:block;padding:10px 0;color:var(--text-1);font-size:1rem;font-family:var(--font-b)">Features</a>
       <a href="#how" style="display:block;padding:10px 0;color:var(--text-1);font-size:1rem;font-family:var(--font-b)">How it works</a>
       <a href="#pricing" style="display:block;padding:10px 0;color:var(--text-1);font-size:1rem;font-family:var(--font-b)">Pricing</a>
+      <a href="/auth" style="display:block;padding:10px 0;color:var(--text-1);font-size:1rem;font-family:var(--font-b)">Log in</a>
       <a href="#stories" style="display:block;padding:10px 0;color:var(--text-1);font-size:1rem;font-family:var(--font-b)">Stories</a>
     `;
     document.body.appendChild(mobileMenu);
     mobileMenu.querySelectorAll('a').forEach(a => {
       a.addEventListener('click', () => {
         menuOpen = false;
+        menuBtn.setAttribute('aria-expanded', 'false');
         mobileMenu?.remove();
         mobileMenu = null;
       });
