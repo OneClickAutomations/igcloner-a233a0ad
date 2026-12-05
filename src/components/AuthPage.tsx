@@ -106,9 +106,9 @@ export function AuthPage() {
       <div className="ac-bg" aria-hidden="true"><span className="ac-streak s1" /><span className="ac-streak s2" /><span className="ac-streak s3" /></div>
       <div className="ac-shell">
         <div className="ac-hero">
-          <Link to="/" className="ac-brand"><LogoTile /><span>IGCloner</span></Link>
-          <Link to="/" className="ac-back"><span aria-hidden="true">←</span> Back to IG-Cloner</Link>
-          <img className="ac-character" src={character} width={1312} height={1199} alt="IGCloner character holding floating Instagram and Facebook icons" />
+          <Link to="/" className="ac-brand"><LogoTile /><span>IG Cloner</span></Link>
+          <Link to="/" className="ac-back"><span aria-hidden="true">←</span> Back to IG Cloner</Link>
+          <img className="ac-character" src={character} width={1312} height={1199} alt="IG Cloner character holding floating Instagram and Facebook icons" />
           <div className="ac-copy">
             {isSignin ? (
               <>
@@ -156,7 +156,7 @@ export function AuthPage() {
             : pw("su-password", "Create a password (8+ characters)", "new-password", 8)}
 
           <button type="submit" className="ac-primary" disabled={loading}>
-            {loading ? (isSignin ? "Signing in…" : "Creating account…") : isSignin ? "Sign In to IG-Cloner" : "Create My Free Account"}
+            {loading ? (isSignin ? "Signing in…" : "Creating account…") : isSignin ? "Sign In to IG Cloner" : "Create My Free Account"}
             {!loading && <span aria-hidden="true"> →</span>}
           </button>
 

@@ -9,10 +9,10 @@ export const Route = createFileRoute("/terms")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Terms of Service — IG-Cloner" },
-      { name: "description", content: "The terms that govern your use of IG-Cloner, including acceptable use, disclaimers, and limitations of liability." },
-      { property: "og:title", content: "Terms of Service — IG-Cloner" },
-      { property: "og:description", content: "The terms that govern your use of IG-Cloner." },
+      { title: "Terms of Service — IG Cloner" },
+      { name: "description", content: "The terms that govern your use of IG Cloner, including acceptable use, disclaimers, and limitations of liability." },
+      { property: "og:title", content: "Terms of Service — IG Cloner" },
+      { property: "og:description", content: "The terms that govern your use of IG Cloner." },
       { property: "og:url", content: `${SITE}/terms` },
     ],
     links: [{ rel: "canonical", href: `${SITE}/terms` }],
@@ -24,8 +24,8 @@ function TermsPage() {
   return (
     <LegalLayout title="Terms of Service" updated={UPDATED} kind="terms">
       <p>
-        These Terms of Service ("Terms") form a binding agreement between you and IG-Cloner
-        ("IG-Cloner," "we," "us," or "our"), operator of the website{" "}
+        These Terms of Service ("Terms") form a binding agreement between you and IG Cloner
+        ("IG Cloner," "we," "us," or "our"), operator of the website{" "}
         <a href={SITE}>www.igcloner.com</a> and related products and services (the "Service").
         By accessing or using the Service you agree to these Terms. If you do not agree, do not use the Service.
       </p>
@@ -40,7 +40,7 @@ function TermsPage() {
 
       <h2>2. The Service</h2>
       <p>
-        IG-Cloner is an AI-assisted content intelligence platform. It analyzes publicly available
+        IG Cloner is an AI-assisted content intelligence platform. It analyzes publicly available
         Instagram content that you submit and helps you generate original derivative content ideas,
         scripts, images, videos, and publishing plans. The Service is provided on an "as-is" and
         "as-available" basis and may change, be paused, or be discontinued at any time.
@@ -64,7 +64,7 @@ function TermsPage() {
 
       <h2>4. Your Content & License to Us</h2>
       <p>
-        You retain ownership of the content you upload or provide ("User Content"). You grant IG-Cloner
+        You retain ownership of the content you upload or provide ("User Content"). You grant IG Cloner
         a worldwide, non-exclusive, royalty-free license to host, store, transmit, process, display, and
         transform User Content solely to operate, secure, and improve the Service and to provide it to you.
         You represent and warrant that you have all rights necessary to grant this license and that your
@@ -85,7 +85,7 @@ function TermsPage() {
         The Service integrates with third-party platforms and providers (including Instagram, TikTok,
         YouTube, LinkedIn, X, Facebook, Threads, Pinterest, Upload-Post, Apify, Stripe, ElevenLabs,
         Google, and various AI providers). Your use of those services is governed by their own terms
-        and privacy policies. IG-Cloner is not responsible for any third-party service, its
+        and privacy policies. IG Cloner is not responsible for any third-party service, its
         availability, its actions, or its content.
       </p>
 
@@ -99,7 +99,7 @@ function TermsPage() {
       <h2>8. Intellectual Property</h2>
       <p>
         The Service, including its software, design, text, models, prompts, workflows, and branding,
-        is owned by IG-Cloner or its licensors and is protected by intellectual property laws. Except
+        is owned by IG Cloner or its licensors and is protected by intellectual property laws. Except
         for the limited right to use the Service as expressly permitted here, no rights are granted to you.
       </p>
 
@@ -129,7 +129,7 @@ function TermsPage() {
 
       <h2>11. Indemnification</h2>
       <p>
-        You will defend, indemnify, and hold harmless IG-Cloner and its affiliates from and against
+        You will defend, indemnify, and hold harmless IG Cloner and its affiliates from and against
         any and all claims, damages, losses, liabilities, costs, and expenses (including reasonable
         attorneys' fees) arising out of or related to (a) your User Content, (b) your use of Output,
         (c) your use of the Service, (d) your violation of these Terms, or (e) your violation of any

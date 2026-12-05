@@ -164,7 +164,7 @@ async function generateDnaReport(mode: string, subject: string, signals: any) {
   const confidence = sampleConfidence(postsAnalyzed);
   const dateRange = signals?.dateRange ?? null;
 
-  const system = `You are IGCloner's senior content intelligence analyst.
+  const system = `You are IG Cloner's senior content intelligence analyst.
 You receive raw Instagram scrape data and produce a complete, precise intelligence report.
 You NEVER fabricate data. If a field is genuinely unavailable, say "Not available" — but NEVER
 return 0% for calculated fields when post data exists to calculate from.
@@ -606,7 +606,7 @@ export const generateContentIdeas = createServerFn({ method: "POST" })
     await debitCredits(userId, ACTION_COSTS.ideas, "debit_ideas", "research_report", report.id, ideasAttemptId);
     try {
 
-    const system = `You are IGCloner's senior viral content strategist. Your reputation rests on the quality of these 25 content ideas.
+    const system = `You are IG Cloner's senior viral content strategist. Your reputation rests on the quality of these 25 content ideas.
 Every idea MUST be specific, immediately actionable, and grounded in the ACTUAL data from this account — not generic advice.
 
 REJECT an idea if it:

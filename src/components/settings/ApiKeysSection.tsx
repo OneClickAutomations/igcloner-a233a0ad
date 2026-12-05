@@ -90,7 +90,7 @@ export function ApiKeysSection() {
         <div>
           <h2 className="text-lg font-bold tracking-tight">API Keys & Integrations</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Connect third-party services to unlock IGCloner's full power. Your keys are encrypted at
+            Connect third-party services to unlock IG Cloner's full power. Your keys are encrypted at
             rest and never stored in plaintext.
           </p>
         </div>

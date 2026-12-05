@@ -32,9 +32,9 @@ export function buildResearchPdf(report: any, ideas: any[] = []) {
   const card = (x:number,y:number,w:number,h:number,accent?:string) => { doc.setFillColor(D.cardBg);doc.setDrawColor(D.cardBorder);doc.setLineWidth(0.7);doc.roundedRect(x,y,w,h,4,4,"FD");if(accent){doc.setFillColor(accent);doc.rect(x,y,3,h,"F");} };
   const page = (number:number,label:string,title:string) => {
     if(number>1)doc.addPage();doc.setFillColor(D.pageBg);doc.rect(0,0,W,H,"F");gradient(0,0,W,4);
-    text("IGCloner",M,29,11,D.primary,true);text("CONTENT INTELLIGENCE REPORT",M+80,29,7,D.muted);
+    text("IG Cloner",M,29,11,D.primary,true);text("CONTENT INTELLIGENCE REPORT",M+80,29,7,D.muted);
     if(number>1){text(`${String(number-1).padStart(2,"0")} / ${label}`,M,67,7,D.muted,true);text(title,M,94,16,D.primary,true);gradient(M,107,CW,1);}
-    text(`IGCloner - igcloner.lovable.app - Confidential - ${number} / 9`,M,817,7,D.muted);
+    text(`IG Cloner - igcloner.lovable.app - Confidential - ${number} / 9`,M,817,7,D.muted);
   };
   const sectionCard = (title:string,body:unknown,y:number,h:number,color:string=D.gradient[1]??D.info) => { card(M,y,CW,h,color);text(title,M+14,y+19,10,D.primary,true);lines(body,M+14,y+37,CW-28,9,D.secondary,h-45); };
   // 1: cover
@@ -79,7 +79,7 @@ export function buildResearchPdf(report: any, ideas: any[] = []) {
   const top=[...ideas].sort((a,b)=>Number(b.virality_score)-Number(a.virality_score)).slice(0,10);
   if(!top.length)sectionCard("Ideas not generated yet","Generate 25 content ideas in the report, then export again to include the top ten.",145,86,D.warning);
   top.forEach((idea,i)=>{const y=139+i*64;card(M,y,CW,59);text(`${i+1} / ${idea.format} / Predicted score ${idea.virality_score}`,M+9,y+12,7,D.gradient[i%4],true);lines(idea.hook,M+9,y+25,CW-18,8,D.primary,17,true);lines(idea.description,M+9,y+44,CW-18,7,D.secondary,12);});
-  doc.setProperties({title:`IGCloner Intel - ${subject}`,subject:"Content Intelligence Report",author:"IGCloner"});
+  doc.setProperties({title:`IG Cloner Intel - ${subject}`,subject:"Content Intelligence Report",author:"IG Cloner"});
   return doc;
 }
 export function exportResearchPdf(report: any, ideas: any[] = []) {

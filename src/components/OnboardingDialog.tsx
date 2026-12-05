@@ -94,12 +94,12 @@ export function OnboardingDialog() {
               <DialogTitle className="text-3xl leading-tight" style={display}>
                 <span className="block text-foreground">Post everywhere</span><span className="block text-primary">in one click.</span>
               </DialogTitle>
-              <DialogDescription className="text-base">Connect Upload-Post so IGCloner can publish and schedule to your accounts. It's optional. You can still create and download everything without it.</DialogDescription>
+              <DialogDescription className="text-base">Connect Upload-Post so IG Cloner can publish and schedule to your accounts. It's optional. You can still create and download everything without it.</DialogDescription>
             </div>
             <div className="rounded-2xl border border-border bg-card p-5">
               <p className="mb-3 text-sm font-semibold">How to get your Upload-Post key</p>
               <ol className="space-y-2.5 text-sm text-muted-foreground">
-                {["Go to upload-post.com and create a free account.", "Connect the social accounts you want to post to.", "Open API Keys in your Upload-Post dashboard and create a key.", "Copy the key, then paste it in IGCloner under Settings → API keys."].map((t, i) => (
+                {["Go to upload-post.com and create a free account.", "Connect the social accounts you want to post to.", "Open API Keys in your Upload-Post dashboard and create a key.", "Copy the key, then paste it in IG Cloner under Settings → API keys."].map((t, i) => (
                   <li key={i} className="flex gap-3"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{i + 1}</span><span className="text-foreground">{t}</span></li>
                 ))}
               </ol>

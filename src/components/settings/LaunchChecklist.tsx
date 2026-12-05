@@ -134,7 +134,7 @@ export function LaunchChecklist() {
         <div>
           <h2 className="text-base font-bold tracking-tight">Launch Checklist</h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Finish setup to unlock the full IGCloner workflow.
+            Finish setup to unlock the full IG Cloner workflow.
           </p>
         </div>
         <div className="text-right shrink-0">

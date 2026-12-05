@@ -16,9 +16,9 @@ export const Route = createFileRoute("/_authenticated/app")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Creator Studio — IG-Cloner" },
+      { title: "Creator Studio — IG Cloner" },
       { name: "description", content: "Analyze a post, discover better ideas, and create content ready to publish." },
-      { property: "og:title", content: "Creator Studio — IG-Cloner" },
+      { property: "og:title", content: "Creator Studio — IG Cloner" },
       { property: "og:description", content: "Paste a URL, pick a direction and an idea, then generate and publish original content." },
       { name: "robots", content: "noindex" },
     ],

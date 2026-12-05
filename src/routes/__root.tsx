@@ -81,15 +81,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "author", content: "IG-Cloner" },
+      { name: "author", content: "IG Cloner" },
       { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "IG-Cloner" },
+      { property: "og:site_name", content: "IG Cloner" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@IG-Cloner" },
       { name: "theme-color", content: "#0A0A13" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "IG-Cloner" },
+      { name: "apple-mobile-web-app-title", content: "IG Cloner" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
     ],
     links: [
@@ -108,7 +108,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "Organization",
-          name: "IG-Cloner",
+          name: "IG Cloner",
           url: "https://www.igcloner.com",
         }),
       },
@@ -117,7 +117,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "WebSite",
-          name: "IG-Cloner",
+          name: "IG Cloner",
           url: "https://www.igcloner.com",
           description: "Paste any Instagram URL. Discover why it works. Generate 5 original content clones in seconds.",
         }),

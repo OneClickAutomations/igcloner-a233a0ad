@@ -447,7 +447,7 @@ export const generateReel = createServerFn({ method: "POST" })
 
 
     /* ----- Pass 1: visual-first script ----- */
-    const scriptSystem = `You are IG-Cloner's elite short-form video director. Write scripts that are VISUALLY FAITHFUL to an approved visual direction. Every scene you write must be visualizable WITHIN the approved visual direction. Never introduce visual elements that contradict it. Return ONLY a single JSON object — no prose, no fences.`;
+    const scriptSystem = `You are IG Cloner's elite short-form video director. Write scripts that are VISUALLY FAITHFUL to an approved visual direction. Every scene you write must be visualizable WITHIN the approved visual direction. Never introduce visual elements that contradict it. Return ONLY a single JSON object — no prose, no fences.`;
 
     const directionBlock = `APPROVED VISUAL DIRECTION (NON-NEGOTIABLE):
 Subject type: ${visualDirection.subjectType} — ${visualDirection.subjectDescription}

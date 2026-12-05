@@ -51,7 +51,7 @@ export const UPLOAD_POST_HELP: HelpDrawerContent = {
     },
     {
       stepNumber: 5,
-      title: "Paste it into IGCloner",
+      title: "Paste it into IG Cloner",
       description:
         "Come back to this page, paste your API key into the Upload-Post field above, and click Save & Validate.",
     },
@@ -59,7 +59,7 @@ export const UPLOAD_POST_HELP: HelpDrawerContent = {
       stepNumber: 6,
       title: "Confirm the connection",
       description:
-        "IGCloner automatically checks that your key works. You'll see a green \"Connected\" badge once it's confirmed.",
+        "IG Cloner automatically checks that your key works. You'll see a green \"Connected\" badge once it's confirmed.",
     },
     {
       stepNumber: 7,
@@ -72,11 +72,11 @@ export const UPLOAD_POST_HELP: HelpDrawerContent = {
       stepNumber: 8,
       title: "Authorize each platform",
       description:
-        "Upload-Post will walk you through logging into each social platform and granting permission. This happens on Upload-Post's secure site — IGCloner never sees your social media passwords.",
+        "Upload-Post will walk you through logging into each social platform and granting permission. This happens on Upload-Post's secure site — IG Cloner never sees your social media passwords.",
     },
     {
       stepNumber: 9,
-      title: "Return to IGCloner",
+      title: "Return to IG Cloner",
       description:
         "After connecting your accounts, you'll be redirected back here automatically. Your accounts will sync within a few seconds.",
     },
@@ -95,9 +95,9 @@ export const UPLOAD_POST_HELP: HelpDrawerContent = {
         "Upload-Post offers a free tier with limited monthly uploads. Paid plans unlock higher limits and additional platforms.",
     },
     {
-      question: "Does IGCloner see my social media passwords?",
+      question: "Does IG Cloner see my social media passwords?",
       answer:
-        "No. All authentication happens directly on Upload-Post's secure platform. IGCloner only stores connection status, never your credentials.",
+        "No. All authentication happens directly on Upload-Post's secure platform. IG Cloner only stores connection status, never your credentials.",
     },
     {
       question: "Can I disconnect a platform later?",
@@ -116,7 +116,7 @@ export const UPLOAD_POST_HELP: HelpDrawerContent = {
         "Double-check you copied the entire key with no extra spaces. API keys are case-sensitive.",
     },
     {
-      issue: "I connected a platform but it's not showing in IGCloner",
+      issue: "I connected a platform but it's not showing in IG Cloner",
       solution: 'Click "Refresh" on the Social Accounts page to sync the latest connection status.',
     },
     {
@@ -154,14 +154,14 @@ export const ELEVENLABS_HELP: HelpDrawerContent = {
     },
     {
       stepNumber: 4,
-      title: "Paste it into IGCloner",
+      title: "Paste it into IG Cloner",
       description:
         "Come back here, paste your key into the ElevenLabs field above, and click Save & Validate.",
     },
   ],
   faq: [
     {
-      question: "What is ElevenLabs used for in IGCloner?",
+      question: "What is ElevenLabs used for in IG Cloner?",
       answer:
         "ElevenLabs generates realistic AI voiceovers for your Reels inside the Voiceover Studio.",
     },
@@ -189,7 +189,7 @@ export const ANTHROPIC_HELP: HelpDrawerContent = {
       stepNumber: 1,
       title: "Open the Anthropic Console",
       description:
-        "Claude powers IGCloner's content analysis and angle generation. You need an Anthropic account with billing enabled.",
+        "Claude powers IG Cloner's content analysis and angle generation. You need an Anthropic account with billing enabled.",
       actionButton: { label: "Open Anthropic Console →", href: "anthropic" },
     },
     {
@@ -206,13 +206,13 @@ export const ANTHROPIC_HELP: HelpDrawerContent = {
     },
     {
       stepNumber: 4,
-      title: "Paste it into IGCloner",
+      title: "Paste it into IG Cloner",
       description: "Paste the key into the Anthropic field above and click Save & Validate.",
     },
   ],
   faq: [
     {
-      question: "Why does IGCloner need an Anthropic key?",
+      question: "Why does IG Cloner need an Anthropic key?",
       answer:
         "Claude analyzes content, generates captions, extracts viral angles, and powers the AI features throughout the app.",
     },
@@ -244,7 +244,7 @@ export const OPENAI_HELP: HelpDrawerContent = {
       stepNumber: 1,
       title: "Open the OpenAI dashboard",
       description:
-        "OpenAI powers extra AI models inside IGCloner (image generation, alternate text models). You need an OpenAI account with billing enabled — the free trial credit usually works to start.",
+        "OpenAI powers extra AI models inside IG Cloner (image generation, alternate text models). You need an OpenAI account with billing enabled — the free trial credit usually works to start.",
       actionButton: { label: "Open OpenAI Platform →", href: "https://platform.openai.com/" },
     },
     {
@@ -257,7 +257,7 @@ export const OPENAI_HELP: HelpDrawerContent = {
       stepNumber: 3,
       title: 'Click "Create new secret key"',
       description:
-        'Give the key a name like "IGCloner". Choose the default "All" permission unless you know you need to limit it.',
+        'Give the key a name like "IG Cloner". Choose the default "All" permission unless you know you need to limit it.',
     },
     {
       stepNumber: 4,
@@ -267,7 +267,7 @@ export const OPENAI_HELP: HelpDrawerContent = {
     },
     {
       stepNumber: 5,
-      title: "Paste it into IGCloner",
+      title: "Paste it into IG Cloner",
       description:
         "Come back to this page, paste the key into the OpenAI field, and click Save & Validate. You'll see a green Connected badge if it worked.",
     },
@@ -302,7 +302,7 @@ export const APIFY_HELP: HelpDrawerContent = {
       stepNumber: 1,
       title: "Create or log in to Apify",
       description:
-        "Apify scrapes social profiles so IGCloner can do competitive research and content discovery. The free plan is enough to get started.",
+        "Apify scrapes social profiles so IG Cloner can do competitive research and content discovery. The free plan is enough to get started.",
       actionButton: { label: "Open Apify →", href: "https://console.apify.com/sign-up" },
     },
     {
@@ -319,14 +319,14 @@ export const APIFY_HELP: HelpDrawerContent = {
     },
     {
       stepNumber: 4,
-      title: "Paste it into IGCloner",
+      title: "Paste it into IG Cloner",
       description:
         "Come back here, paste the token into the Apify field, and click Save & Validate.",
     },
   ],
   faq: [
     {
-      question: "What does IGCloner use Apify for?",
+      question: "What does IG Cloner use Apify for?",
       answer:
         "It powers competitor lookups and pulls public profile data when you analyze a new account.",
     },
@@ -380,7 +380,7 @@ function uploadPostConnectStep(platformLabel: string): HelpStep {
     stepNumber: 1,
     title: "Make sure Upload-Post is connected first",
     description:
-      "IGCloner publishes through Upload-Post. If you haven't connected it yet, go to Settings → API Keys and paste your Upload-Post API key before continuing.",
+      "IG Cloner publishes through Upload-Post. If you haven't connected it yet, go to Settings → API Keys and paste your Upload-Post API key before continuing.",
     actionButton: { label: "Go to API Keys →", href: "/settings?section=api-keys" },
   };
 }
@@ -396,7 +396,7 @@ function commonConnectSteps(platformLabel: string, extra: HelpStep[] = []): Help
     {
       stepNumber: 3,
       title: `Log in to ${platformLabel}`,
-      description: `In the new tab, sign in with the ${platformLabel} account you want to publish from. IGCloner never sees your password — login happens directly with ${platformLabel}.`,
+      description: `In the new tab, sign in with the ${platformLabel} account you want to publish from. IG Cloner never sees your password — login happens directly with ${platformLabel}.`,
     },
     {
       stepNumber: 4,
@@ -444,9 +444,9 @@ function makePlatformHelp(
     steps: commonConnectSteps(label, extraSteps),
     faq: [
       {
-        question: `Does IGCloner see my ${label} password?`,
+        question: `Does IG Cloner see my ${label} password?`,
         answer:
-          "No. You sign in directly with the platform. IGCloner and Upload-Post only receive a token that lets us post on your behalf.",
+          "No. You sign in directly with the platform. IG Cloner and Upload-Post only receive a token that lets us post on your behalf.",
       },
       {
         question: "Can I disconnect later?",
@@ -484,7 +484,7 @@ export const PLATFORM_HELP: Record<string, HelpDrawerContent> = {
         stepNumber: 5,
         title: "Pick the Facebook Page to publish to",
         description:
-          'After connecting, the Facebook row shows a "Choose Page" button. Click it and pick which Page IGCloner should post to. You can change this later.',
+          'After connecting, the Facebook row shows a "Choose Page" button. Click it and pick which Page IG Cloner should post to. You can change this later.',
       },
     ],
   ),
@@ -512,7 +512,7 @@ export const PLATFORM_HELP: Record<string, HelpDrawerContent> = {
         stepNumber: 5,
         title: "Pick a default Pinterest board",
         description:
-          'After connecting, the Pinterest row shows a "Choose Board" button. Click it and pick the board IGCloner should pin to. You can switch boards anytime.',
+          'After connecting, the Pinterest row shows a "Choose Board" button. Click it and pick the board IG Cloner should pin to. You can switch boards anytime.',
       },
     ],
   ),
@@ -524,7 +524,7 @@ export const PLATFORM_HELP: Record<string, HelpDrawerContent> = {
   reddit: makePlatformHelp(
     "reddit",
     "Reddit",
-    "Reddit only supports text posts through IGCloner. You'll also pick which subreddit to post to at publish time.",
+    "Reddit only supports text posts through IG Cloner. You'll also pick which subreddit to post to at publish time.",
   ),
   discord: makePlatformHelp(
     "discord",

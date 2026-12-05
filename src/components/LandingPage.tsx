@@ -94,12 +94,12 @@ export function LandingPage() {
     };
   }, [navigate]);
 
-  if (!showLanding) return <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground" role="status">Opening IG-Cloner…</div>;
+  if (!showLanding) return <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground" role="status">Opening IG Cloner…</div>;
 
   return (
     <iframe
       ref={ref}
-      title="IG-Cloner"
+      title="IG Cloner"
       srcDoc={srcDoc}
       style={{ border: "none", width: "100vw", height: "100vh", display: "block" }}
     />

@@ -37,7 +37,7 @@ export function finishJob(id: string, ok: boolean, opts: { error?: string; refun
   if (!ok) { if (opts.silent && here) return; toast.error(`${job.title} failed`, { description: `${opts.error ?? 'Something went wrong.'}${opts.refunded ? ' Credits refunded.' : ''}` }); return; }
   if (here) { toast.success(job.doneLabel); if (opts.resultSelector) slideTo(opts.resultSelector); }
   else toast.success(job.doneLabel, { duration: Infinity, action: { label: 'View', onClick: () => { window.location.href = job.href!; } } });
-  if (job.long && typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) new Notification(job.doneLabel, { body: 'Open IGCloner to see it.' });
+  if (job.long && typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) new Notification(job.doneLabel, { body: 'Open IG Cloner to see it.' });
 }
 
 export function slideTo(selector: string) {

@@ -8,7 +8,7 @@ const KIND_META: Record<LegalKind, { icon: typeof FileText; label: string; blurb
   terms: {
     icon: FileText,
     label: "Terms of Service",
-    blurb: "The rules of the road for using IG-Cloner — plain-spoken, but binding.",
+    blurb: "The rules of the road for using IG Cloner — plain-spoken, but binding.",
   },
   privacy: {
     icon: ShieldCheck,
@@ -233,7 +233,7 @@ export function LegalLayout({
             </div>
           </div>
           <div className="legal-footer-bottom">
-            <p>© {new Date().getFullYear()} IG-Cloner. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} IG Cloner. All rights reserved.</p>
             <p className="legal-footer-tag">Steal the strategy. Not the content. ✦</p>
           </div>
         </div>

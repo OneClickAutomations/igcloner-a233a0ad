@@ -85,7 +85,7 @@ EVERY slide of this carousel MUST be produced in this exact medium. ${mediumOpen
       : "";
 
 
-    const system = `You are IG-Cloner's elite carousel engine. Operate as a forensic content analyst + creative director + conversion copywriter. Extract the source formula, then rebuild it for a new niche. Return ONLY a single JSON object — no prose, no markdown fences. Every slide must be 100% complete — no placeholders or "add your text here".`;
+    const system = `You are IG Cloner's elite carousel engine. Operate as a forensic content analyst + creative director + conversion copywriter. Extract the source formula, then rebuild it for a new niche. Return ONLY a single JSON object — no prose, no markdown fences. Every slide must be 100% complete — no placeholders or "add your text here".`;
 
     const forensicsBlock = forensics
       ? `\nCAROUSEL FORENSICS (source formula extracted):

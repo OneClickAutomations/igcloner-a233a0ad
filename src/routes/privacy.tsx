@@ -9,10 +9,10 @@ export const Route = createFileRoute("/privacy")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Privacy Policy — IG-Cloner" },
-      { name: "description", content: "How IG-Cloner collects, uses, shares, and protects your information." },
-      { property: "og:title", content: "Privacy Policy — IG-Cloner" },
-      { property: "og:description", content: "How IG-Cloner collects, uses, shares, and protects your information." },
+      { title: "Privacy Policy — IG Cloner" },
+      { name: "description", content: "How IG Cloner collects, uses, shares, and protects your information." },
+      { property: "og:title", content: "Privacy Policy — IG Cloner" },
+      { property: "og:description", content: "How IG Cloner collects, uses, shares, and protects your information." },
       { property: "og:url", content: `${SITE}/privacy` },
     ],
     links: [{ rel: "canonical", href: `${SITE}/privacy` }],
@@ -24,7 +24,7 @@ function PrivacyPage() {
   return (
     <LegalLayout title="Privacy Policy" updated={UPDATED} kind="privacy">
       <p>
-        This Privacy Policy explains how IG-Cloner ("we," "us," or "our") collects, uses, shares,
+        This Privacy Policy explains how IG Cloner ("we," "us," or "our") collects, uses, shares,
         and protects information when you use <a href={SITE}>www.igcloner.com</a> and related services
         (the "Service"). By using the Service you agree to this Policy.
       </p>
@@ -73,7 +73,7 @@ function PrivacyPage() {
       <ul>
         <li><strong>Service providers</strong> that host, secure, or operate parts of the Service (e.g., cloud hosting, database, email, analytics, payments, AI model providers, scraping providers, publishing providers).</li>
         <li><strong>At your direction</strong> — for example, when you publish content to a connected social account.</li>
-        <li><strong>Legal & safety</strong> — to comply with law, valid legal process, or to protect the rights, property, or safety of IG-Cloner, users, or the public.</li>
+        <li><strong>Legal & safety</strong> — to comply with law, valid legal process, or to protect the rights, property, or safety of IG Cloner, users, or the public.</li>
         <li><strong>Business transfers</strong> — in a merger, acquisition, financing, or sale of assets, subject to standard confidentiality protections.</li>
       </ul>
 

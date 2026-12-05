@@ -133,7 +133,7 @@ export function PreferencesSection() {
       <div>
         <h2 className="text-lg font-bold tracking-tight">Preferences</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Personalize your IGCloner experience. Theme changes apply instantly.
+          Personalize your IG Cloner experience. Theme changes apply instantly.
         </p>
       </div>
 

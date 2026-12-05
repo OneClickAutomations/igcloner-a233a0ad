@@ -219,7 +219,7 @@ export function CreatorStudio() {
     </section>}
 
     {s.step === 2 && <section className="space-y-6">
-      <div className="cs-panel"><h2 className="cs-h2">Want IGCloner to come up with ideas for you?</h2>
+      <div className="cs-panel"><h2 className="cs-h2">Want IG Cloner to come up with ideas for you?</h2>
         <div role="radiogroup" className="mt-4 grid gap-3 sm:grid-cols-3">{([['ideas', 'Generate 15 Ideas', Lightbulb], ['own', 'I Have My Own Idea', PenLine], ['surprise', 'Surprise Me', Shuffle]] as const).map(([id, label, Icon]) => <button key={id} type="button" role="radio" aria-checked={ideaMode === id} onClick={() => setIdeaMode(id)} className={`cs-card cs-compact ${ideaMode === id ? 'is-selected' : ''}`}><Icon className="size-5 text-primary" /><span className="font-semibold">{label}</span></button>)}</div>
         {ideaMode === 'own' ? <div className="mt-5 space-y-3"><Textarea value={s.own} onChange={e => patch({ own: e.target.value })} rows={3} placeholder="Describe the picture you want, in your own words" /><div className="flex flex-wrap gap-3"><Button onClick={useOwnIdea}>Use my idea<ArrowRight className="size-4" /></Button><Button variant="outline" disabled={!!busy} onClick={() => getIdeas('ideas')}>{busy === 'ideas' && <Loader2 className="size-4 animate-spin" />}Build 15 ideas from it · {ACTION_COSTS.ideas} credits</Button></div></div>
           : <Button size="lg" className="mt-5" disabled={!!busy} onClick={() => getIdeas(ideaMode === 'surprise' ? 'surprise' : 'ideas')}>{busy === 'ideas' ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}{busy === 'ideas' ? 'Thinking up ideas…' : `${ideaMode === 'surprise' ? 'Surprise me' : 'Generate ideas'} · ${ACTION_COSTS.ideas} credits`}</Button>}

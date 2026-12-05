@@ -125,7 +125,7 @@ export const generateAngles = createServerFn({ method: "POST" })
         : "";
 
 
-    const system = `You are IGCloner's senior viral content strategist.
+    const system = `You are IG Cloner's senior viral content strategist.
 Reverse-engineer the SPECIFIC content of a proven Instagram post and generate
 5 viral angles tailored to the user's intent, niche, and preferences.
 

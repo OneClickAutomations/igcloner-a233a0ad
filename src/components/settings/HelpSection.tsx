@@ -42,9 +42,9 @@ const SETUP_GUIDES = [
 
 const FAQS = [
   {
-    question: "How do I get started with IGCloner?",
+    question: "How do I get started with IG Cloner?",
     answer:
-      "Analyze your first Instagram post by pasting a URL into the Analyze tab. IGCloner will extract the content strategy, performance score, and viral factors so you can replicate what works.",
+      "Analyze your first Instagram post by pasting a URL into the Analyze tab. IG Cloner will extract the content strategy, performance score, and viral factors so you can replicate what works.",
   },
   {
     question: "What social platforms can I publish to?",
@@ -54,7 +54,7 @@ const FAQS = [
   {
     question: "Is my data secure?",
     answer:
-      "Yes. API keys are encrypted with AES-256-GCM before storage and never returned to the browser. Social media credentials are handled by Upload-Post — IGCloner never sees your passwords.",
+      "Yes. API keys are encrypted with AES-256-GCM before storage and never returned to the browser. Social media credentials are handled by Upload-Post — IG Cloner never sees your passwords.",
   },
   {
     question: "How do I cancel my subscription?",
@@ -85,7 +85,7 @@ export function HelpSection() {
         <div>
           <h2 className="text-lg font-bold tracking-tight">Help & Resources</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Documentation, guides, and support for IGCloner.
+            Documentation, guides, and support for IG Cloner.
           </p>
         </div>
 

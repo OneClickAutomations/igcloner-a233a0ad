@@ -9,7 +9,7 @@ import { getUserUploadPostApiKey } from "@/lib/upload-post/user-key.server";
 // ════════════════════════════════════════════════════════════════════════
 // Upload-Post profile, account-connection, and selector management.
 //
-// Every IGCloner user maps 1:1 to an Upload-Post profile whose `username`
+// Every IG Cloner user maps 1:1 to an Upload-Post profile whose `username`
 // IS their Supabase auth user id. That mapping key is ALWAYS derived
 // server-side from the authenticated session — never accepted from the client.
 // ════════════════════════════════════════════════════════════════════════
@@ -164,10 +164,10 @@ export const generateConnectUrl = createServerFn({ method: "POST" })
           username: upload_post_username,
           redirect_url: returnUrl,
           logo_image: siteUrl ? `${siteUrl}/favicon.png` : undefined,
-          redirect_button_text: "Return to IGCloner",
+          redirect_button_text: "Return to IG Cloner",
           connect_title: "Connect Your Social Accounts",
           connect_description:
-            "Link your accounts to publish AI-generated content directly from IGCloner.",
+            "Link your accounts to publish AI-generated content directly from IG Cloner.",
           platforms: data.platforms,
           show_calendar: false,
         },

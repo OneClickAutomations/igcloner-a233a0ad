@@ -829,7 +829,7 @@ export function IntentFlow({ analysisId }: Props) {
                 })}
               </div>
               <p className="mt-2 text-[10px] text-muted-foreground">
-                ℹ Simultaneous auto-posting coming soon. For now, IGCloner generates platform-perfect copy you can copy &amp; post.
+                ℹ Simultaneous auto-posting coming soon. For now, IG Cloner generates platform-perfect copy you can copy &amp; post.
               </p>
             </div>
 

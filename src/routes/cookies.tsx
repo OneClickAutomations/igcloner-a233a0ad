@@ -9,10 +9,10 @@ export const Route = createFileRoute("/cookies")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Cookie Policy — IG-Cloner" },
-      { name: "description", content: "How IG-Cloner uses cookies and similar technologies, and how to manage your choices." },
-      { property: "og:title", content: "Cookie Policy — IG-Cloner" },
-      { property: "og:description", content: "How IG-Cloner uses cookies and similar technologies." },
+      { title: "Cookie Policy — IG Cloner" },
+      { name: "description", content: "How IG Cloner uses cookies and similar technologies, and how to manage your choices." },
+      { property: "og:title", content: "Cookie Policy — IG Cloner" },
+      { property: "og:description", content: "How IG Cloner uses cookies and similar technologies." },
       { property: "og:url", content: `${SITE}/cookies` },
     ],
     links: [{ rel: "canonical", href: `${SITE}/cookies` }],
@@ -24,7 +24,7 @@ function CookiesPage() {
   return (
     <LegalLayout title="Cookie Policy" updated={UPDATED} kind="cookies">
       <p>
-        This Cookie Policy explains how IG-Cloner uses cookies and similar technologies on{" "}
+        This Cookie Policy explains how IG Cloner uses cookies and similar technologies on{" "}
         <a href={SITE}>www.igcloner.com</a> and the Service.
       </p>
 
