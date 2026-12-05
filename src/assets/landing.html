@@ -293,6 +293,94 @@ img { max-width: 100%; display: block }
 }
 @media (max-width: 360px) { .hero-headline { font-size: 32px; } .logo { font-size: 16px; } .hamburger { padding: 6px; } }
 
+/* ── HERO v3: image-led composition, compact link box ── */
+:root {
+  --hero-bg: #0E0E13; --hero-ink: #F8F7F5; --hero-muted: #CFCAD4; --hero-line: #2E2B35;
+  --hero-accent: #EC4899;
+  --hero-field: #202027; --hero-field-line: #45414B; --hero-field-ink: #F8F7F5; --hero-field-muted: #A9A5AE;
+  --hero-field-shadow: 0 18px 40px -22px #000000CC;
+  --hero-light: radial-gradient(ellipse at 55% 55%,#B62BA84D,#6B21A833 42%,transparent 70%);
+  --hero-err: #FCA5A5;
+}
+:root[data-theme="light"] {
+  --hero-bg: #F7F4F5; --hero-ink: #17161A; --hero-muted: #4B4551; --hero-line: #DED9DE;
+  --hero-accent: #C31E6A;
+  --hero-field: #FFFFFF; --hero-field-line: #DAD5DB; --hero-field-ink: #17161A; --hero-field-muted: #6F6975;
+  --hero-field-shadow: 0 18px 40px -22px #5A145055;
+  --hero-light: radial-gradient(ellipse at 55% 55%,#E254C459,#F8C9B866 45%,transparent 72%);
+  --hero-err: #B42318;
+}
+.hero-headline { font-size: clamp(36px,4.1vw,62px); line-height: 1.05; letter-spacing: -.01em; white-space: nowrap; }
+.hero-headline span { color: var(--hero-accent); }
+.hero-sub { font-size: 18px; line-height: 1.55; max-width: 520px; }
+.hero-art img { animation: heroIn .55s cubic-bezier(.2,.7,.2,1) both, heroFloat 8s ease-in-out .6s infinite; }
+@keyframes heroIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes heroFloat { 0%,100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+.url-wrap { width: 100%; max-width: 600px; }
+.hero .url-box { max-width: none; height: 60px; gap: 10px; padding: 0 7px 0 16px; border-radius: 16px; background: var(--hero-field); border: 1px solid var(--hero-field-line); box-shadow: var(--hero-field-shadow); transition: border-color .2s, box-shadow .2s; flex-wrap: nowrap; flex-direction: row; align-items: center; }
+.hero .url-box:focus-within { outline: 0; border-color: var(--hero-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero-accent) 28%, transparent), var(--hero-field-shadow); }
+.hero .url-box.is-invalid { border-color: var(--hero-err); }
+.hero .url-icon { color: var(--hero-field-muted); }
+.hero .url-input { height: 46px; flex: 1 1 auto; flex-basis: 0; font-size: 16px; color: var(--hero-field-ink); text-overflow: ellipsis; }
+.hero .url-input::placeholder { color: var(--hero-field-muted); }
+.hero .url-btn { width: auto; height: 46px; min-height: 0; min-width: 46px; padding: 0 16px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 700; transition: transform .15s, opacity .15s; }
+.hero .url-btn:active { transform: scale(.96); }
+.url-btn-arrow { width: 20px; height: 20px; transition: transform .2s; }
+@media (hover: hover) { .hero .url-btn:hover .url-btn-arrow { transform: translateX(3px); } }
+.url-btn-spin { display: none; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #FFFFFF66; border-top-color: #fff; animation: heroSpin .7s linear infinite; }
+@keyframes heroSpin { to { transform: rotate(360deg); } }
+.hero .url-btn.is-busy { opacity: .85; cursor: default; }
+.hero .url-btn.is-busy .url-btn-arrow { display: none; }
+.hero .url-btn.is-busy .url-btn-spin { display: block; }
+.url-msg { min-height: 20px; margin: 6px 4px 0; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--hero-err); }
+.hero-meta { margin-top: -10px; gap: 12px 22px; }
+.hero .url-platform-badge { font-size: 15px; gap: 8px; }
+.hero .pf { width: 26px; height: 26px; border-radius: 8px; box-shadow: none; }
+.hero .pf svg { width: 16px; height: 16px; }
+.hero-outputs { gap: 8px 18px; font-size: 15px; font-weight: 600; }
+.hero-outputs span { gap: 7px; }
+.hero-outputs span::before { content: none; }
+.hero-outputs svg { width: 20px; height: 20px; color: var(--hero-accent); }
+
+/* Tablet and phone: headline, then the mascot, then one sentence and the link box */
+@media (max-width: 900px) {
+  .hero .wrap { padding: 0 20px; }
+  .hero-layout { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 22px 0 22px; }
+  .hero-inner { display: contents; }
+  .hero-eyebrow { display: none; }
+  .hero-headline { order: 1; text-align: center; font-size: clamp(26px,8.3vw,44px); line-height: 1.06; }
+  .hero-art { order: 2; align-self: center; width: 100%; height: auto; margin: 6px 0 0; justify-content: center; }
+  .hero-art::before { inset: -6% -20% -4% -20%; }
+  .hero-art::after { display: none; }
+  .hero-art img { width: auto; height: clamp(190px,37svh,300px); max-width: 100%; max-height: none; margin-left: 0; -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); filter: none; }
+  .hero-sub { order: 3; text-align: center; font-size: 16px; line-height: 1.5; max-width: 340px; margin-top: 4px; }
+  .hero-sub-more { display: none; }
+  .url-wrap { order: 4; max-width: 520px; margin-top: 16px; }
+  .hero .url-box { height: 58px; padding: 0 6px 0 14px; }
+  .url-btn-label { display: none; }
+  .hero .url-btn { width: 46px; padding: 0; }
+  .url-msg { text-align: center; }
+  .hero-meta { order: 5; margin-top: 8px; justify-content: center; flex-direction: column; gap: 14px; }
+  .hero .url-platforms { justify-content: center; gap: 22px; }
+  .hero-outputs { justify-content: center; gap: 10px 16px; font-size: 14px; }
+  .hero-outputs svg { width: 18px; height: 18px; }
+  .hero-process { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 14px; column-gap: 12px; padding: 18px 0 22px; }
+  .hero-process .hp { padding: 0; border-left: 0; gap: 10px; }
+  .hp-icon { width: 40px; height: 40px; border-radius: 12px; } .hp-icon svg { width: 22px; height: 22px; }
+  .hp-text strong { font-size: 14px; } .hp-text small { display: none; }
+  .nav-inner { height: 62px; }
+}
+@media (min-width: 480px) and (max-width: 900px) { .url-btn-label { display: inline; } .hero .url-btn { width: auto; padding: 0 16px; } .hero-sub { max-width: 440px; } }
+@media (max-width: 340px) { .hero .url-platforms { gap: 14px; } .hero-outputs { gap: 8px 12px; font-size: 13px; } .hero .url-input { font-size: 16px; } }
+:root { --hero-bloom: radial-gradient(closest-side, #B62BA852, #6B21A82E 55%, transparent); }
+:root[data-theme="light"] { --hero-bloom: radial-gradient(closest-side, #E254C452, #F8C9B85C 55%, transparent); }
+@media (max-width: 900px) { .hero-art::before { inset: 2% 0 4% 0; background: var(--hero-bloom); } }
+@media (max-width: 340px) {
+  .nav-inner { padding: 0 12px; gap: 6px; } .logo { font-size: 15px; gap: 6px; } .nav-actions { gap: 3px; } .nav .btn-nav-cta { padding: 0 10px; }
+  .hero-outputs { display: grid; grid-template-columns: repeat(2,auto); justify-content: center; gap: 8px 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-art img, .url-btn-spin { animation: none; } }
+
 /* ══════════════════════════════════════
    BRAND STRIP
 ══════════════════════════════════════ */
@@ -1055,19 +1143,22 @@ img { max-width: 100%; display: block }
     <div class="hero-layout">
       <div class="hero-inner">
         <div class="hero-eyebrow"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>AI Content Intelligence</div>
-        <h1 class="hero-headline" id="hero-title">Analyze. Clone.<br>Create. Publish.<br><span>Faster</span> <em>with AI.</em></h1>
-        <p class="hero-sub">Turn Instagram and Facebook inspiration into original images, Reels, carousels, and videos. Discover what works, create something better, and publish from one workspace.</p>
-        <div class="url-box" id="urlBox">
-          <div class="url-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="m10 13 4-4m-6 6-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4 2 2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" stroke="currentColor" stroke-width="2" transform="translate(1 1)"/></svg></div>
-          <input class="url-input" type="url" placeholder="Paste an Instagram or Facebook URL…" aria-label="Instagram or Facebook post URL" id="urlInput">
-          <button class="url-btn" id="analyzeBtn">Analyze &amp; Create →</button>
+        <h1 class="hero-headline" id="hero-title">Steal the Strategy.<br><span>Not the Content.</span></h1>
+        <p class="hero-sub">Turn Instagram and Facebook inspiration into original, ready-to-publish content.<span class="hero-sub-more"> Discover what works. Make it yours. Let AI handle the heavy lifting.</span></p>
+        <div class="url-wrap">
+          <div class="url-box" id="urlBox">
+            <div class="url-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div>
+            <input class="url-input" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste an Instagram or Facebook URL" aria-label="Instagram or Facebook post URL" aria-describedby="urlMsg" id="urlInput">
+            <button class="url-btn" id="analyzeBtn" type="button" aria-label="Analyze and create content"><span class="url-btn-label">Analyze &amp; Create</span><svg class="url-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="url-btn-spin" aria-hidden="true"></span></button>
+          </div>
+          <p class="url-msg" id="urlMsg" role="status" aria-live="polite"></p>
         </div>
         <div class="hero-meta">
           <div class="url-platforms">
             <span class="url-platform-badge"><span class="pf pf-ig" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="3.8" stroke="currentColor" stroke-width="2.2"/><circle cx="17" cy="7" r="1.3" fill="currentColor"/></svg></span>Instagram</span>
             <span class="url-platform-badge"><span class="pf pf-fb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.2 22v-8.2h2.8l.5-3.6h-3.3V8c0-1 .4-1.8 1.9-1.8h1.6V3c-.6-.1-1.6-.2-2.6-.2-2.9 0-4.6 1.7-4.6 4.8v2.6H7.6v3.6h2.9V22z"/></svg></span>Facebook</span>
           </div>
-          <div class="hero-outputs"><span>Images</span><span>Reels</span><span>Carousels</span><span>Videos</span></div>
+          <div class="hero-outputs" aria-label="What you can create"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4 3.5"/></svg>Images</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="4" width="10" height="16" rx="2.5"/><path d="M3.5 7v10M20.500 7v10"/></svg>Carousels</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 8.500h18M8.500 3l3 5.500M14 3l3 5.500"/><path d="m10.500 12.500 4 2.300-4 2.300z" fill="currentColor"/></svg>Reels</span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="6" width="13" height="12" rx="3"/><path d="m15.500 10.500 6-3.500v10l-6-3.500z"/></svg>Videos</span></div>
         </div>
       </div>
       <div class="hero-art"><img src="__HERO_MASCOT__" alt="IGCloner hooded mascot holding floating Instagram and Facebook icons" width="1312" height="1199" fetchpriority="high"></div>
@@ -1656,19 +1747,33 @@ window.addEventListener('scroll', () => {
   nav.classList.toggle('scrolled', window.scrollY > 20);
 }, { passive: true });
 
-/* ── ANALYZE BUTTON → navigate to app ── */
-document.getElementById('analyzeBtn')?.addEventListener('click', () => {
-  const val = document.getElementById('urlInput')?.value.trim();
-  if (val) {
+/* ── LINK BOX → check the link, then hand off to sign-up ── */
+(() => {
+  const input = document.getElementById('urlInput');
+  const btn = document.getElementById('analyzeBtn');
+  const box = document.getElementById('urlBox');
+  const msg = document.getElementById('urlMsg');
+  if (!input || !btn || !box || !msg) return;
+  // Same rule the app uses to accept a post link.
+  const supported = (v) => /(instagram\.com|facebook\.com|fb\.watch|fb\.com)/i.test(v);
+  const fail = (text) => { box.classList.add('is-invalid'); input.setAttribute('aria-invalid', 'true'); msg.textContent = text; input.focus(); };
+  const clear = () => { box.classList.remove('is-invalid'); input.removeAttribute('aria-invalid'); msg.textContent = ''; };
+  let busy = false;
+  const submit = () => {
+    if (busy) return;
+    const val = input.value.trim();
+    if (!val) return fail('Paste an Instagram or Facebook link to start.');
+    if (!supported(val)) return fail('That link isn\u2019t supported yet. Use an Instagram or Facebook post, Reel or video link.');
+    clear();
+    busy = true; btn.classList.add('is-busy'); btn.disabled = true;
     window.parent.postMessage({ type: 'NAVIGATE_APP', url: val }, '*');
-  } else {
-    window.parent.postMessage({ type: 'NAVIGATE_APP' }, '*');
-  }
-});
+    setTimeout(() => { busy = false; btn.classList.remove('is-busy'); btn.disabled = false; }, 4000);
+  };
+  btn.addEventListener('click', submit);
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
+  input.addEventListener('input', () => { if (box.classList.contains('is-invalid')) clear(); });
+})();
 
-document.getElementById('urlInput')?.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') document.getElementById('analyzeBtn')?.click();
-});
 
 /* ── CTA URL INPUT ── */
 document.querySelector('.cta-url-box .btn-nav-cta')?.addEventListener('click', () => {

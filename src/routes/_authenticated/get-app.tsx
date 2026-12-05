@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { hasPendingSourceUrl } from "@/lib/pending-source-url";
 import { useEffect, useState } from "react";
 import { Share, PlusSquare, Download, Check, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,11 +29,11 @@ function GetAppPage() {
   const [deferred, setDeferred] = useState<Deferred | null>(null);
   const [installed, setInstalled] = useState(false);
   const [dontShow, setDontShow] = useState(false);
-  const go = () => { try { if (dontShow || installed) localStorage.setItem(KEY, "1"); } catch {} navigate({ to: "/dashboard", replace: true }); };
+  const go = () => { try { if (dontShow || installed) localStorage.setItem(KEY, "1"); } catch {} navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true }); };
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (standalone || localStorage.getItem(KEY)) { navigate({ to: "/dashboard", replace: true }); return; }
+    if (standalone || localStorage.getItem(KEY)) { navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true }); return; }
     const ua = navigator.userAgent;
     const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
     setPlatform(ios ? "ios" : /Android/.test(ua) ? "android" : "desktop");

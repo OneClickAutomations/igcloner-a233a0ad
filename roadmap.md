@@ -133,3 +133,6 @@
 
 ## Separate sign-in and Start Free screens — December 5
 - [x] Start Free opens a new-account screen with the trial offer; Log in opens the member screen
+
+## Mobile-first hero — December 5
+- [x] New headline, mascot-led phone layout, compact link box, format icons; both themes; all widths

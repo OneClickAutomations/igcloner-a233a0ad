@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { rememberPendingSourceUrl } from "@/lib/pending-source-url";
 import { useNavigate } from "@tanstack/react-router";
 import heroMascot from "@/assets/igcloner-hooded-mascot.webp.asset.json";
 import landingHtml from "@/assets/landing.html?raw";
@@ -75,7 +76,7 @@ export function LandingPage() {
         // Only the "Log in" button is for returning users; every other homepage button starts a free account.
         if (url === "/auth?mode=signin") navigate({ to: "/auth" });
         else if (url.startsWith("/") && !url.startsWith("/auth")) navigate({ to: url });
-        else navigate({ to: "/auth", search: { mode: "signup" } });
+        else { rememberPendingSourceUrl(url); navigate({ to: "/auth", search: { mode: "signup" } }); }
       }
     };
 

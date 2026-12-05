@@ -45,7 +45,7 @@ function detectPostType(url: string): string | null {
   return c.kind;
 }
 
-export function AppPage({ embedded = false, initialUrl = '', sourceAnalysisId, onUrlChange, onAnalysisReady, onAnalysisStarted }: { embedded?: boolean; initialUrl?: string; sourceAnalysisId?: string; onUrlChange?: (url: string) => void; onAnalysisReady?: (id: string) => void; onAnalysisStarted?: (id:string)=>Promise<void> } = {}) {
+export function AppPage({ embedded = false, initialUrl = '', autoStart = true, sourceAnalysisId, onUrlChange, onAnalysisReady, onAnalysisStarted }: { autoStart?: boolean; embedded?: boolean; initialUrl?: string; sourceAnalysisId?: string; onUrlChange?: (url: string) => void; onAnalysisReady?: (id: string) => void; onAnalysisStarted?: (id:string)=>Promise<void> } = {}) {
   const navigate = useNavigate();
   const search = useSearch({ from: "/_authenticated/app" });
   const analyzeFn = useServerFn(analyzeInstagramPost);
@@ -259,7 +259,7 @@ export function AppPage({ embedded = false, initialUrl = '', sourceAnalysisId, o
   // asked for the analysis — start it instead of showing "Detected" and waiting for a second click.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (autoStarted.current || !embedded || sourceAnalysisId || analysisId) return;
+    if (autoStarted.current || !autoStart || !embedded || sourceAnalysisId || analysisId) return;
     if (!isSupportedUrl(initialUrl)) return;
     autoStarted.current = true;
     handleAnalyze();

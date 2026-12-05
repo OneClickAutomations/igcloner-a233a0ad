@@ -8,6 +8,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { AppPage } from './AppPage';
+import { takePendingSourceUrl } from '@/lib/pending-source-url';
 import { ReviewPostPanel } from './ReviewPostPanel';
 import { ReviewAndPublish } from './ReviewAndPublish';
 import { getAnalysisById } from '@/lib/analyze.functions';
@@ -36,6 +37,10 @@ export function CreatorStudio() {
   const ideasFn = useServerFn(generateStudioIdeas), imageFn = useServerFn(generateStudioImage), uploadFn = useServerFn(uploadStudioSource), listFn = useServerFn(listProjectImages);
   const [s, setS] = useState<State>(EMPTY);
   const [projectId, setProjectId] = useState<string | undefined>(search.studio);
+  // Link typed on the homepage before sign-up: prefilled only, the member still presses Analyze and sees the cost.
+  const [carriedUrl, setCarriedUrl] = useState<string | null>(null);
+  const carriedOnce = useRef<string | null>(null);
+  useEffect(() => { if (carriedOnce.current === null) carriedOnce.current = takePendingSourceUrl(); setCarriedUrl(carriedOnce.current); }, []);
   const [saved, setSaved] = useState(''); const [busy, setBusy] = useState(''); const [error, setError] = useState('');
   const [showAll, setShowAll] = useState(false); const [tab, setTab] = useState<StudioIdea['group']>('engagement');
   const [advanced, setAdvanced] = useState(false); const [fullDna, setFullDna] = useState(false); const [editReq, setEditReq] = useState('');
@@ -169,7 +174,7 @@ export function CreatorStudio() {
     {s.step === 0 && <section className="space-y-6">
       {!s.analysisId && <div className="cs-panel">
         <h2 className="cs-h2">Paste a URL</h2><p className="cs-sub mb-5">A public Instagram or Facebook post, Reel or carousel. Analysis costs {ACTION_COSTS.analysis} credits.</p>
-        <AppPage embedded onAnalysisReady={id => { patch({ analysisId: id }); setProjectId(undefined); }} />
+        {carriedUrl !== null && <AppPage embedded initialUrl={carriedUrl} autoStart={false} onAnalysisReady={id => { patch({ analysisId: id }); setProjectId(undefined); }} />}
         {sources.length > 0 && <label className="mt-6 block"><span className="cs-h3">Or reuse a post you already analyzed</span><span className="block text-sm text-muted-foreground">No new charge.</span>
           <select aria-label="Saved analyzed post" className="mt-2 h-12 w-full rounded-xl border border-border bg-card px-3 text-base" value="" onChange={e => { if (e.target.value) { patch({ analysisId: e.target.value }); setProjectId(undefined); } }}>
             <option value="">Choose a saved post</option>{sources.map((src: any) => <option key={src.id} value={src.id}>{src.source_account ? `@${String(src.source_account).replace(/^@/, '')} — ` : ''}{src.instagram_url}</option>)}</select></label>}

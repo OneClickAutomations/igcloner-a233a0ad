@@ -74,7 +74,7 @@ export function CookieConsent() {
         <div className="cc-copy">
           <span className="cc-title">Cookies</span>
           <span className="cc-sub">
-            We use cookies to improve your experience.{" "}
+            We use cookies<span className="cc-long"> to improve your experience</span>.{" "}
             <Link to="/cookies" className="cc-link">
               Learn more
             </Link>
@@ -213,22 +213,15 @@ export function CookieConsent() {
         .cc-btn-primary:active { transform: translateY(0); }
 
         @media (max-width: 620px) {
-          .cc-root { width: calc(100vw - 16px); bottom: 12px; }
-          .cc-pill {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            padding: 12px;
-            border-radius: 20px;
-          }
-          .cc-copy {
-            flex: 1 1 auto;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: 2px;
-          }
-          .cc-sub { white-space: normal; }
-          .cc-actions { width: 100%; justify-content: flex-end; }
+          /* Phones: one slim bar so the notice never covers the link box. */
+          .cc-root { width: calc(100vw - 16px); bottom: 8px; }
+          .cc-pill { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 16px; }
+          .cc-icon, .cc-title, .cc-long { display: none; }
+          .cc-copy { flex: 1 1 auto; }
+          .cc-sub { white-space: normal; font-size: 12.5px; }
+          .cc-btn { min-height: 40px; }
+          .cc-btn-ghost { padding: 0 8px; }
+          .cc-btn-primary { padding: 0 14px; }
         }
       `}</style>
     </div>
