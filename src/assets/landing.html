@@ -372,6 +372,19 @@ img { max-width: 100%; display: block }
 }
 @media (min-width: 480px) and (max-width: 900px) { .url-btn-label { display: inline; } .hero .url-btn { width: auto; padding: 0 16px; } .hero-sub { max-width: 440px; } }
 @media (max-width: 340px) { .hero .url-platforms { gap: 14px; } .hero-outputs { gap: 8px 12px; font-size: 13px; } .hero .url-input { font-size: 16px; } }
+/* Visible edges: link box and feature tiles read against the page in both themes; mascot fades into it */
+:root { --hero-field-line: #6F6880; --hero-field-shadow: 0 0 0 1px #FFFFFF0A, 0 18px 40px -20px #000000E6; --hero-card: #1E152B; --hero-card-line: #FFFFFF24; --hero-card-shadow: none; }
+:root[data-theme="light"] { --hero-field-line: #9A86A8; --hero-field-shadow: 0 1px 2px #17161A1F, 0 16px 36px -14px #6B21A866; --hero-card: #FFFFFF; --hero-card-line: #CFC3D6; --hero-card-shadow: 0 1px 2px #17161A14, 0 12px 28px -18px #6B21A85C; }
+.hero .url-box { border-width: 1.5px; }
+.hero-process { gap: 14px; border-top: 0; padding: 8px 0 32px; }
+.hero-process .hp, .hero-process .hp:first-child, .hero-process .hp:nth-child(3) { padding: 14px 16px; border: 1px solid var(--hero-card-line); border-radius: 16px; background: var(--hero-card); box-shadow: var(--hero-card-shadow); }
+.hero-art img { -webkit-mask-image: linear-gradient(#000 70%, transparent 99%); mask-image: linear-gradient(#000 70%, transparent 99%); }
+.hero-art::before { z-index: 0; -webkit-mask-image: linear-gradient(#000 70%, transparent 96%); mask-image: linear-gradient(#000 70%, transparent 96%); }
+@media (max-width: 900px) {
+  .hero-process { gap: 10px; padding: 16px 0 22px; }
+  .hero-process .hp, .hero-process .hp:first-child, .hero-process .hp:nth-child(3) { padding: 10px 12px; gap: 10px; }
+  .hero-art img { -webkit-mask-image: linear-gradient(#000 68%, transparent 98%); mask-image: linear-gradient(#000 68%, transparent 98%); }
+}
 :root { --hero-bloom: radial-gradient(closest-side, #B62BA852, #6B21A82E 55%, transparent); }
 :root[data-theme="light"] { --hero-bloom: radial-gradient(closest-side, #E254C452, #F8C9B85C 55%, transparent); }
 @media (max-width: 900px) { .hero-art::before { inset: 2% 0 4% 0; background: var(--hero-bloom); } }
