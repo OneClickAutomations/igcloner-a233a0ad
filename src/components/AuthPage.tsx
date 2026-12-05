@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useNavigate, Link } from "@tanstack/react-router";
+import { useNavigate, useSearch, Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { toast } from "sonner";
 import "./auth-page.css";
+import { STUDIO_PRICING } from "@/lib/studio-pricing";
+import { PLANS } from "@/lib/credits";
 import characterAsset from "@/assets/igcloner-hooded-mascot.webp.asset.json";
 
 const character = characterAsset.url;
@@ -26,7 +28,10 @@ const LogoTile = () => (<span className="ac-logo-tile" aria-hidden="true"><svg v
 
 export function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const search = useSearch({ from: "/auth" });
+  const mode: "signin" | "signup" = search.mode === "signup" ? "signup" : "signin";
+  const setMode = (next: "signin" | "signup") =>
+    navigate({ to: "/auth", search: next === "signup" ? { mode: "signup" } : {}, replace: true });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -97,7 +102,7 @@ export function AuthPage() {
   );
 
   return (
-    <div className="ac-page">
+    <div className={`ac-page ${isSignin ? "ac-is-signin" : "ac-is-signup"}`}>
       <div className="ac-bg" aria-hidden="true"><span className="ac-streak s1" /><span className="ac-streak s2" /><span className="ac-streak s3" /></div>
       <div className="ac-shell">
         <div className="ac-hero">
@@ -113,9 +118,13 @@ export function AuthPage() {
               </>
             ) : (
               <>
-                <p className="ac-welcome">Join free. <span aria-hidden="true">✨</span></p>
-                <h1 className="ac-title">Start cloning <span className="ac-accent">smarter.</span></h1>
-                <p className="ac-sub">Your first 3 analyses are <strong>free.</strong></p>
+                <p className="ac-pill"><span aria-hidden="true">✨</span> Free trial · No card needed</p>
+                <h1 className="ac-title ac-title-wide">Create your <span className="ac-accent">free account.</span></h1>
+                <p className="ac-sub">Paste a post you like. Get your own version, <strong>ready to publish.</strong></p>
+                <ul className="ac-perks" aria-label="What your free trial includes">
+                  <li><b>{PLANS.trial.credits}</b><span>plan credits<small>Analyses, hooks, captions, images</small></span></li>
+                  <li><b>{STUDIO_PRICING.video.trialCredits}</b><span>video credits<small>Enough for one 1-minute draft video</small></span></li>
+                </ul>
               </>
             )}
           </div>

@@ -65,13 +65,17 @@ export function LandingPage() {
         if (/^https?:/.test(href)) {
           window.location.href = href;
         } else {
-          navigate({ to: href });
+          if (href === "/auth") navigate({ to: "/auth" });
+          else navigate({ to: href });
         }
         return;
       }
       if (data.type === "NAVIGATE_APP") {
         const url = typeof data.url === "string" ? data.url.trim() : "";
-        navigate({ to: url.startsWith("/") ? url : "/auth" });
+        // Only the "Log in" button is for returning users; every other homepage button starts a free account.
+        if (url === "/auth?mode=signin") navigate({ to: "/auth" });
+        else if (url.startsWith("/") && !url.startsWith("/auth")) navigate({ to: url });
+        else navigate({ to: "/auth", search: { mode: "signup" } });
       }
     };
 

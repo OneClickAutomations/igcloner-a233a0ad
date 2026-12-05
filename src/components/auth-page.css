@@ -84,6 +84,26 @@
 .dark .ac-accent { color: #F0379A; }
 .ac-sub { margin: 14px 0 0; font-size: 18px; font-weight: 500; color: var(--ac-text2); }
 .ac-sub strong { color: var(--ac-accent); font-weight: 700; }
+/* New-account screen: a pitch for first-time visitors, visibly different from the returning-member screen */
+.ac-pill {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 7px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--ac-ink);
+  background: var(--ac-input); border: 1.5px solid var(--ac-perk);
+}
+.ac-is-signup { --ac-perk: #C31E6A; }
+.dark .ac-is-signup, .dark.ac-is-signup { --ac-perk: #F59E0B; }
+.dark .ac-is-signup .ac-accent { color: #F59E0B; }
+.ac-title-wide { max-width: 12ch; font-size: 40px; }
+.ac-perks { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ac-perks li {
+  display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px;
+  background: var(--ac-input); border: 1px solid var(--ac-input-border); box-shadow: var(--ac-shadow);
+}
+.ac-perks b { font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: -.03em; color: var(--ac-perk); }
+.ac-perks span { display: flex; flex-direction: column; font-size: 14px; font-weight: 800; line-height: 1.25; }
+.ac-perks small { margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--ac-text2); }
+.ac-is-signup .ac-form { margin-top: 20px; }
+@media (max-width: 480px) { .ac-perks li { flex-direction: column; align-items: flex-start; gap: 6px; } }
 
 /* Form */
 .ac-form { margin-top: 26px; }
@@ -131,6 +151,7 @@
   .ac-brand, .ac-back, .ac-copy, .ac-form { grid-column: 1; }
   .ac-copy { padding-top: 36px; }
   .ac-title { font-size: 56px; }
+  .ac-title-wide { font-size: 50px; }
   .ac-character { position: relative; grid-column: 2; grid-row: 1 / span 4; top: 0; right: 0; width: 100%; max-width: 620px; justify-self: center; align-self: center; -webkit-mask-image: linear-gradient(#000 84%, transparent); mask-image: linear-gradient(#000 84%, transparent); }
   .ac-bg::before { right: -10%; top: 0; width: 70%; height: 100%; }
 }

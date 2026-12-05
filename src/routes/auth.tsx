@@ -4,6 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
+  // "Start free" opens the new-account screen; every other entry is for returning users.
+  validateSearch: (search: Record<string, unknown>): { mode?: "signup" } =>
+    search["mode"] === "signup" ? { mode: "signup" } : {},
   beforeLoad: async () => {
     // This public page only chooses the destination; the protected layout
     // and every private server function still validate the user remotely.

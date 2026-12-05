@@ -1678,7 +1678,7 @@ document.querySelector('.cta-url-box .btn-nav-cta')?.addEventListener('click', (
 
 /* ── NAV BUTTONS ── */
 document.querySelector('.btn-ghost')?.addEventListener('click', () => {
-  window.parent.postMessage({ type: 'NAVIGATE_APP' }, '*');
+  window.parent.postMessage({ type: 'NAVIGATE_APP', url: '/auth?mode=signin' }, '*');
 });
 document.querySelector('.btn-nav-cta')?.addEventListener('click', () => {
   window.parent.postMessage({ type: 'NAVIGATE_APP' }, '*');

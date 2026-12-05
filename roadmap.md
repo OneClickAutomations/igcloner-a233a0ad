@@ -130,3 +130,6 @@
 
 ## Sign-in page mascot — December 5
 - [x] Use the new hooded mascot on the sign-in page and re-fit the layout in both themes
+
+## Separate sign-in and Start Free screens — December 5
+- [x] Start Free opens a new-account screen with the trial offer; Log in opens the member screen
