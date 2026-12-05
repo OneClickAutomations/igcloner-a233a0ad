@@ -218,12 +218,14 @@ img { max-width: 100%; display: block }
   --hero-light: radial-gradient(ellipse at 65% 48%,#6B21A866,transparent 67%);
   --hero-shadow: 0 18px 45px -18px #00000070;
   --hero-focus: #EC4899; --hero-warm: #F59E0B;
+  --hero-accent2: #EC4899; --hp1: #C084FC; --hp2: #F59E0B; --hp3: #F472B6; --hp4: #FB8A4C;
 }
 :root[data-theme="light"] {
   --hero-bg: #FCFAFB; --hero-ink: #101116; --hero-muted: #504657;
   --hero-accent: #C31E6A; --hero-line: #DDD4DF;
   --hero-light: radial-gradient(ellipse at 65% 48%,#E254C480,#F2C7F480 40%,transparent 72%);
   --hero-shadow: 0 18px 45px -18px #5A145038;
+  --hero-accent2: #C31E6A; --hp1: #6B21A8; --hp2: #B45309; --hp3: #C31E6A; --hp4: #C2410C;
 }
 .nav { position: sticky; top: 0; z-index: 100; background: var(--hero-bg); border-bottom: 1px solid var(--hero-line); }
 .nav-inner { display: flex; align-items: center; gap: 40px; max-width: 1440px; height: 80px; margin: auto; padding: 0 40px; }
@@ -243,14 +245,16 @@ img { max-width: 100%; display: block }
 .hero .wrap { max-width: 1440px; padding: 0 40px; }
 .hero-layout { position: relative; display: grid; grid-template-columns: 55% 45%; align-items: center; min-height: 540px; }
 .hero-inner { position: relative; z-index: 2; text-align: left; padding: 52px 0; max-width: 690px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
-.hero-eyebrow { color: var(--hero-accent); font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+.hero-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--hero-ink); font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; border: 1.5px solid var(--hp1); border-radius: 999px; padding: 8px 16px; }
+.hero-eyebrow svg { width: 16px; height: 16px; color: var(--hero-warm); }
 .hero-headline { font-family: "Archivo Black", sans-serif; font-size: 56px; font-weight: 800; letter-spacing: 0; line-height: 1.06; text-wrap: balance; }
 .hero-headline span { color: var(--hero-accent); }
-.hero-sub { color: var(--hero-muted); font-size: 17px; line-height: 1.75; max-width: 500px; }
+.hero-headline em { font-style: normal; color: var(--hero-accent2); }
+.hero-sub { color: var(--hero-muted); font-size: 18px; line-height: 1.6; max-width: 560px; }
 .hero-art { position: relative; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; min-width: 0; }
 .hero-art::before { content: ''; position: absolute; inset: -8% -25% -5% -15%; background: var(--hero-light); pointer-events: none; }
 .hero-art::after { content: '»'; position: absolute; z-index: 0; top: 9%; right: -10%; font-family: var(--font-d); font-size: 410px; line-height: 1; color: var(--hero-accent); opacity: .08; pointer-events: none; }
-.hero-art img { position: relative; z-index: 1; width: 100%; max-width: 490px; max-height: 540px; object-fit: contain; object-position: bottom; filter: drop-shadow(var(--hero-shadow)); }
+.hero-art img { position: relative; z-index: 1; width: 122%; max-width: 660px; max-height: 570px; margin-left: -22%; object-fit: contain; object-position: bottom; filter: drop-shadow(var(--hero-shadow)); }
 .hero .url-box { width: 100%; max-width: 600px; display: flex; align-items: center; gap: 10px; background: var(--hero-input); border: 1px solid var(--hero-line); border-radius: 999px; padding: 7px 7px 7px 20px; box-shadow: var(--hero-shadow); }
 .hero .url-box:focus-within { outline: 2px solid var(--hero-focus); outline-offset: 3px; }
 .url-icon { color: var(--hero-input-muted); display: flex; flex-shrink: 0; }
@@ -258,21 +262,34 @@ img { max-width: 100%; display: block }
 .hero .url-input::placeholder { color: var(--hero-input-muted); }
 .hero .url-btn { flex-shrink: 0; border: 0; min-height: 46px; padding: 0 20px; border-radius: 999px; background: var(--hero-button); color: var(--hero-button-ink); font: 600 14px var(--font-b); cursor: pointer; white-space: nowrap; }
 .hero .url-btn:hover { opacity: .9; }
-.hero .url-platforms { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
-.hero .url-platform-badge { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--hero-muted); }
-.hero .url-platform-badge svg { width: 19px; height: 19px; color: var(--hero-accent); }
-.hero-outputs { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--hero-muted); }
-.hero-outputs span::before { content: '✓'; margin-right: 6px; color: var(--hero-accent); }
-.hero-process { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-top: 1px solid var(--hero-line); padding: 22px 0; gap: 20px; }
-.hero-process a { display: flex; align-items: center; gap: 12px; color: var(--hero-ink); font-size: 14px; font-weight: 600; }
-.hero-process a span { color: var(--hero-accent); font-family: var(--font-m); font-size: 12px; }
+.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; }
+.hero .url-platforms { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.hero .url-platform-badge { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; color: var(--hero-ink); }
+.hero .pf { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #fff; box-shadow: 0 6px 14px -6px #00000080; }
+.hero .pf svg { width: 20px; height: 20px; color: #fff; }
+.hero .pf-ig { background: radial-gradient(circle at 28% 108%, #FDD675 0%, #F9703E 28%, #E1306C 55%, #A22BB8 78%, #5B4FD6 100%); }
+.hero .pf-fb { background: #1877F2; }
+.hero-outputs { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 16px; font-weight: 700; color: var(--hero-ink); }
+.hero-outputs span { display: inline-flex; align-items: center; gap: 8px; }
+.hero-outputs span::before { content: '✓'; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg,#EC4899,#6B21A8); color: #fff; font-size: 12px; font-weight: 900; line-height: 1; }
+.hero-process { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-top: 1px solid var(--hero-line); padding: 28px 0 32px; }
+.hero-process .hp { display: flex; align-items: center; gap: 16px; color: var(--hero-ink); padding: 4px 22px; border-left: 1px solid var(--hero-line); transition: transform .2s; }
+.hero-process .hp:first-child { padding-left: 0; border-left: 0; }
+.hero-process .hp:hover { transform: translateY(-2px); }
+.hp-icon { flex-shrink: 0; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, currentColor 14%, transparent); }
+.hp-icon svg { width: 30px; height: 30px; }
+.hp-1 .hp-icon { color: var(--hp1); } .hp-2 .hp-icon { color: var(--hp2); } .hp-3 .hp-icon { color: var(--hp3); } .hp-4 .hp-icon { color: var(--hp4); }
+.hp-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.hp-text strong { font-size: 18px; font-weight: 800; line-height: 1.2; }
+.hp-text small { font-size: 14px; line-height: 1.4; color: var(--hero-muted); }
+@media (max-width: 1150px) { .hero-process { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 22px; } .hero-process .hp:nth-child(3) { padding-left: 0; border-left: 0; } }
 .hero :is(a,button):focus-visible,.nav :is(a,button):focus-visible { outline: 2px solid var(--hero-focus); outline-offset: 4px; }
-@media (max-width: 1100px) { .nav-inner { gap: 20px; } .nav-links { gap: 18px; } .hero-headline { font-size: 40px; } .hero-layout { min-height: 480px; } }
+@media (max-width: 1100px) { .nav-inner { gap: 20px; } .nav-links { gap: 18px; } .hero-headline { font-size: 40px; } .hero-layout { min-height: 480px; } .hero-art img { width: 108%; margin-left: -6%; } .hero-sub { max-width: 440px; } }
 @media (max-width: 900px) { .nav-inner { height: 72px; padding: 0 24px; } .nav-actions { margin-left: auto; } .hero .wrap { padding: 0 24px; } .hero-inner { gap: 20px; } .hero-headline { font-size: 36px; } .hero .url-box { flex-wrap: wrap; border-radius: 24px; padding: 12px; } .hero .url-input { flex-basis: 75%; } .hero .url-btn { width: 100%; } }
 @media (max-width: 600px) {
  .nav-inner { height: 66px; padding: 0 16px; gap: 8px; } .logo { font-size: 19px; gap: 7px; } .logo-mark { width: 32px; height: 32px; } .nav-actions { gap: 5px; } .nav .btn-ghost { display: none; } .nav .btn-nav-cta { font-size: 12px; min-height: 36px; padding: 0 12px; } .theme-btn { width: 34px; height: 34px; }
- .hero .wrap { padding: 0 20px; } .hero-layout { grid-template-columns: 1fr; min-height: 0; } .hero-inner { padding: 32px 0 0; gap: 16px; } .hero-eyebrow { font-size: 11px; } .hero-headline { font-size: 34px; } .hero-sub { font-size: 15px; line-height: 1.65; } .hero .url-box { flex-direction: row; align-items: center; } .hero .url-platforms { gap: 20px; width: auto; } .hero .url-platform-badge { font-size: 13px; }
- .hero-art { height: 280px; margin-top: 10px; } .hero-art img { height: 280px; width: auto; } .hero-art::after { font-size: 250px; right: 10%; top: 0; } .hero-process { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding: 20px 0; } .hero-process a { font-size: 12px; }
+ .hero .wrap { padding: 0 20px; } .hero-layout { grid-template-columns: 1fr; min-height: 0; } .hero-inner { padding: 32px 0 0; gap: 16px; } .hero-eyebrow { font-size: 11px; } .hero-headline { font-size: 34px; } .hero-sub { font-size: 15px; line-height: 1.65; } .hero .url-box { flex-direction: row; align-items: center; } .hero .url-platforms { gap: 20px; width: auto; } .hero .url-platform-badge, .hero-outputs { font-size: 15px; }
+ .hero-art { height: 280px; margin-top: 10px; } .hero-art img { height: 280px; width: auto; } .hero-art::after { font-size: 250px; right: 10%; top: 0; } .hero-art img { margin-left: 0; max-width: none; } .hero-process { grid-template-columns: 1fr; row-gap: 16px; padding: 22px 0; } .hero-process .hp { padding-left: 0; border-left: 0; } .hp-icon { width: 48px; height: 48px; } .hp-text strong { font-size: 16px; }
 }
 @media (max-width: 360px) { .hero-headline { font-size: 32px; } .logo { font-size: 16px; } .hamburger { padding: 6px; } }
 
@@ -1037,27 +1054,29 @@ img { max-width: 100%; display: block }
   <div class="wrap">
     <div class="hero-layout">
       <div class="hero-inner">
-        <div class="hero-eyebrow">IGCloner · Your creative advantage</div>
-        <h1 class="hero-headline" id="hero-title">Analyze. Clone.<br>Create. Publish.<br><span>Faster with AI.</span></h1>
-        <p class="hero-sub">Turn Instagram and Facebook inspiration into your next original post. Decode the strategy, find fresh ideas, and create content ready to publish.</p>
+        <div class="hero-eyebrow"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>AI Content Intelligence</div>
+        <h1 class="hero-headline" id="hero-title">Analyze. Clone.<br>Create. Publish.<br><span>Faster</span> <em>with AI.</em></h1>
+        <p class="hero-sub">Turn Instagram and Facebook inspiration into original images, Reels, carousels, and videos. Discover what works, create something better, and publish from one workspace.</p>
         <div class="url-box" id="urlBox">
           <div class="url-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="m10 13 4-4m-6 6-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m4 2 2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" stroke="currentColor" stroke-width="2" transform="translate(1 1)"/></svg></div>
           <input class="url-input" type="url" placeholder="Paste an Instagram or Facebook URL…" aria-label="Instagram or Facebook post URL" id="urlInput">
           <button class="url-btn" id="analyzeBtn">Analyze &amp; Create →</button>
         </div>
-        <div class="url-platforms">
-          <span class="url-platform-badge"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="7" r="1" fill="currentColor"/></svg>Instagram</span>
-          <span class="url-platform-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 22v-9h3l.5-4H14V7c0-1 .4-2 2-2h2V1h-3c-4 0-6 2-6 6v2H6v4h3v9z"/></svg>Facebook</span>
+        <div class="hero-meta">
+          <div class="url-platforms">
+            <span class="url-platform-badge"><span class="pf pf-ig" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="3.8" stroke="currentColor" stroke-width="2.2"/><circle cx="17" cy="7" r="1.3" fill="currentColor"/></svg></span>Instagram</span>
+            <span class="url-platform-badge"><span class="pf pf-fb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14.2 22v-8.2h2.8l.5-3.6h-3.3V8c0-1 .4-1.8 1.9-1.8h1.6V3c-.6-.1-1.6-.2-2.6-.2-2.9 0-4.6 1.7-4.6 4.8v2.6H7.6v3.6h2.9V22z"/></svg></span>Facebook</span>
+          </div>
+          <div class="hero-outputs"><span>Images</span><span>Reels</span><span>Carousels</span><span>Videos</span></div>
         </div>
-        <div class="hero-outputs"><span>Images</span><span>Reels</span><span>Carousels</span><span>Videos</span></div>
       </div>
-      <div class="hero-art"><img src="__HERO_MASCOT__" alt="IGCloner hooded mascot holding floating Instagram and Facebook icons" width="704" height="944" fetchpriority="high"></div>
+      <div class="hero-art"><img src="__HERO_MASCOT__" alt="IGCloner hooded mascot holding floating Instagram and Facebook icons" width="1312" height="1199" fetchpriority="high"></div>
     </div>
     <div class="hero-process">
-      <a href="#how"><span>01</span>Decode the strategy</a>
-      <a href="#how"><span>02</span>Find fresh AI ideas</a>
-      <a href="#features"><span>03</span>Create your content</a>
-      <a href="#how"><span>04</span>Publish with confidence</a>
+      <a href="#how" class="hp hp-1"><span class="hp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V13M10 20V9M16 20v-6M22 20H2"/><path d="m4 8 5-4 5 3 6-5"/><path d="M16 2h4v4"/></svg></span><span class="hp-text"><strong>Decode the Strategy</strong><small>Discover what makes a post compelling.</small></span></a>
+      <a href="#how" class="hp hp-2"><span class="hp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2h5c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/></svg></span><span class="hp-text"><strong>Get AI-Powered Ideas</strong><small>Explore fresh angles built around your goals.</small></span></a>
+      <a href="#features" class="hp hp-3"><span class="hp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg></span><span class="hp-text"><strong>Create Original Content</strong><small>Generate images, Reels, carousels, and videos.</small></span></a>
+      <a href="#how" class="hp hp-4"><span class="hp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/></svg></span><span class="hp-text"><strong>Publish &amp; Grow</strong><small>Prepare, publish, or schedule your content.</small></span></a>
     </div>
   </div>
 </section>
