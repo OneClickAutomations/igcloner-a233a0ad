@@ -631,34 +631,75 @@ img { max-width: 100%; display: block }
 .feat-card-a:hover { box-shadow: 0 1.5px 0 rgba(255,255,255,0.18) inset, 0 -1px 0 rgba(0,0,0,0.4) inset, 1px 0 0 rgba(255,255,255,0.08) inset, -1px 0 0 rgba(0,0,0,0.15) inset, 0 8px 24px rgba(0,0,0,0.4), 0 20px 55px rgba(247,119,55,0.3), 0 40px 80px rgba(0,0,0,0.25) }
 .feat-card-b:hover { box-shadow: 0 1.5px 0 rgba(255,255,255,0.18) inset, 0 -1px 0 rgba(0,0,0,0.4) inset, 1px 0 0 rgba(255,255,255,0.08) inset, -1px 0 0 rgba(0,0,0,0.15) inset, 0 8px 24px rgba(0,0,0,0.4), 0 20px 55px rgba(225,48,108,0.3), 0 40px 80px rgba(0,0,0,0.25) }
 .feat-card-c:hover { box-shadow: 0 1.5px 0 rgba(255,255,255,0.18) inset, 0 -1px 0 rgba(0,0,0,0.4) inset, 1px 0 0 rgba(255,255,255,0.08) inset, -1px 0 0 rgba(0,0,0,0.15) inset, 0 8px 24px rgba(0,0,0,0.4), 0 20px 55px rgba(37,211,102,0.26), 0 40px 80px rgba(0,0,0,0.25) }
+.feat-card { display: flex; flex-direction: column; padding: 32px 30px 28px }
+.feat-card > * { position: relative; z-index: 3 }
+.feat-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px }
 .feat-icon {
-  width: 50px; height: 50px; border-radius: 13px;
+  width: 64px; height: 64px; border-radius: 18px; color: #fff; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  margin-bottom: 18px;
+  box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 10px 24px rgba(0,0,0,.28);
 }
-.fi-a { background: linear-gradient(135deg,rgba(247,119,55,0.2),rgba(225,48,108,0.15)) }
-.fi-b { background: linear-gradient(135deg,rgba(225,48,108,0.2),rgba(193,53,132,0.15)) }
-.fi-c { background: linear-gradient(135deg,rgba(193,53,132,0.2),rgba(131,58,180,0.15)) }
+.fi-a { background: linear-gradient(135deg,#F59E0B,#ED6648) }
+.fi-b { background: linear-gradient(135deg,#ED6648,#C72D85) }
+.fi-c { background: linear-gradient(135deg,#EC4899,#6B21A8) }
+.feat-badge {
+  font-family: var(--font-b); font-size: .72rem; font-weight: 700; letter-spacing: .08em;
+  text-transform: uppercase; padding: 7px 12px; border-radius: 999px;
+  color: #1a1206; background: #F59E0B;
+}
 .feat-tag {
-  font-family: var(--font-m); font-size: 0.68rem; letter-spacing: .09em;
-  text-transform: uppercase; margin-bottom: 10px; display: block; font-weight: 500;
+  font-family: var(--font-b); font-size: .78rem; letter-spacing: .1em;
+  text-transform: uppercase; margin-bottom: 10px; display: block; font-weight: 700;
 }
-.tag-a { color: #F77737 }
-.tag-b { color: #E1306C }
-.tag-c { color: #C13584 }
+.tag-a { color: #F59E0B }
+.tag-b { color: #F472B6 }
+.tag-c { color: #D8B4FE }
 .feat-title {
-  font-family: var(--font-d); font-size: 1.2rem; font-weight: 700;
-  letter-spacing: -.025em; margin-bottom: 12px; line-height: 1.2;
+  font-family: var(--font-d); font-size: clamp(1.55rem,2.1vw,1.95rem); font-weight: 800;
+  letter-spacing: -.03em; margin-bottom: 12px; line-height: 1.08; color: var(--text-1);
 }
-.feat-text { font-size: 0.84rem; color: var(--text-2); line-height: 1.65; margin-bottom: 18px }
-.feat-bullets { list-style: none; display: flex; flex-direction: column; gap: 7px }
+.feat-text { font-size: 1.05rem; color: var(--text-1); opacity: .86; line-height: 1.45; margin-bottom: 22px }
+.feat-bullets { list-style: none; display: flex; flex-direction: column; gap: 12px; margin: 0 0 24px; padding: 0 }
 .feat-bullets li {
-  font-size: 0.8rem; color: var(--text-2);
-  display: flex; align-items: baseline; gap: 8px;
+  font-size: 1rem; font-weight: 600; color: var(--text-1); line-height: 1.35;
+  display: flex; align-items: flex-start; gap: 10px;
 }
-.feat-bullets li::before {
-  content: '→'; color: var(--ig-rose); font-size: 0.75rem; flex-shrink: 0;
+.feat-bullets li svg {
+  width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px; padding: 4px;
+  border-radius: 50%; color: #fff; background: #22C55E;
 }
+.feat-best {
+  margin-top: auto; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.14);
+  font-size: .95rem; color: var(--text-1); line-height: 1.4;
+}
+.feat-best span {
+  display: block; font-size: .72rem; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; opacity: .62; margin-bottom: 4px;
+}
+.feat-cta { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 36px; flex-wrap: wrap }
+.feat-cta span { font-size: .95rem; color: var(--text-2) }
+.feat-cta-btn { font-size: 1rem; font-weight: 700; padding: 14px 30px; border-radius: 999px; background: linear-gradient(135deg,#ED6648,#C72D85) }
+:root[data-theme="light"] .tag-a { color: #B45309 }
+:root[data-theme="light"] .tag-b { color: #C31E6A }
+:root[data-theme="light"] .tag-c { color: #6B21A8 }
+:root[data-theme="light"] .feat-best { border-top-color: rgba(17,16,16,.14) }
+:root[data-theme="light"] .feat-bullets li svg { background: #15803D }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .tag-a { color: #B45309 }
+  :root:not([data-theme="dark"]) .tag-b { color: #C31E6A }
+  :root:not([data-theme="dark"]) .tag-c { color: #6B21A8 }
+  :root:not([data-theme="dark"]) .feat-best { border-top-color: rgba(17,16,16,.14) }
+  :root:not([data-theme="dark"]) .feat-bullets li svg { background: #15803D }
+}
+@media (max-width: 600px) {
+  .feat-card { padding: 26px 22px 24px }
+  .feat-icon { width: 56px; height: 56px; border-radius: 16px }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .feat-card { padding: 28px 22px 24px }
+  .feat-title { font-size: 1.22rem }
+}
+@media (prefers-reduced-motion: reduce) { .feat-card:hover { transform: none } }
 
 /* ══════════════════════════════════════
    DEMO / SIDE-BY-SIDE
@@ -1318,60 +1359,65 @@ img { max-width: 100%; display: block }
   <div class="wrap">
     <div class="section-header">
       <span class="section-label">clone modes</span>
-      <h2 class="section-headline">Three ways to learn from what works.</h2>
-      <p class="section-sub">Each mode gives you a different strategic lens on a competitor's best content.</p>
+      <h2 class="section-headline">One post. Three ways to make it yours.</h2>
+      <p class="section-sub">Pick how close you stay to the original.</p>
     </div>
     <div class="features-grid">
-      <div class="feat-card feat-card-a">
-        <div class="feat-icon fi-a">
-          <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
-            <rect x="5" y="5" width="20" height="20" rx="4.5" stroke="white" stroke-width="1.4" fill="none"/>
-            <path d="M9 15h12M15 9v12" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
+      <article class="feat-card feat-card-a">
+        <div class="feat-top">
+          <div class="feat-icon fi-a" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="18" height="12" rx="2.5"/><circle cx="8.3" cy="7" r="1.4"/><path d="M21 11.5l-4.2-4.2L9.5 14.5"/><path d="M4 18.5h16"/><path d="M4 21.5h9"/></svg>
+          </div>
+          
         </div>
-        <div class="feat-tag tag-a">A1 · Same look, new words</div>
-        <h3 class="feat-title">Same image,<br>stronger words.</h3>
-        <p class="feat-text">Keep the exact visual style, composition, and colors. IG Cloner rewrites only the caption, hook, and message to fit your brand and audience.</p>
+        <span class="feat-tag tag-a">Same post, your words</span>
+        <h3 class="feat-title">Keep the look.<br>Change the words.</h3>
+        <p class="feat-text">The picture stays. The message becomes yours.</p>
         <ul class="feat-bullets">
-          <li>Preserves the viral visual format exactly</li>
-          <li>Rewrites caption with your brand voice</li>
-          <li>Generates 3 hook variations to test</li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Caption and hook rewritten in your voice</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>3 hooks to test</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ready to post in minutes</span></li>
         </ul>
-      </div>
-      <div class="feat-card feat-card-b">
-        <div class="feat-icon fi-b">
-          <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
-            <circle cx="15" cy="15" r="10" stroke="white" stroke-width="1.4" fill="none"/>
-            <path d="M15 5v20M5 15h20" stroke="white" stroke-width="1.2" stroke-linecap="round" opacity=".5"/>
-            <path d="M15 10c2 1.5 4 3 4 5s-2 3.5-4 5" stroke="white" stroke-width="1.3" stroke-linecap="round" fill="none"/>
-            <path d="M15 10c-2 1.5-4 3-4 5s2 3.5 4 5" stroke="white" stroke-width="1.3" stroke-linecap="round" fill="none"/>
-          </svg>
+        <p class="feat-best"><span>Best for</span>Posts you own or have permission to reuse</p>
+      </article>
+      <article class="feat-card feat-card-b">
+        <div class="feat-top">
+          <div class="feat-icon fi-b" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/><path d="M10.2 8.9l5 3.1-5 3.1z" fill="currentColor"/></svg>
+          </div>
+          <span class="feat-badge">Recommended</span>
         </div>
-        <div class="feat-tag tag-b">A2 · Reframe It</div>
-        <h3 class="feat-title">Same format,<br>your niche.</h3>
-        <p class="feat-text">Adapt the proven structure, hook style, and content arc to a completely different topic or audience — zero visual overlap.</p>
+        <span class="feat-tag tag-b">Remake it</span>
+        <h3 class="feat-title">Same format.<br>Your niche.</h3>
+        <p class="feat-text">The winning structure, rebuilt around your topic.</p>
         <ul class="feat-bullets">
-          <li>Remaps the topic to your industry</li>
-          <li>Keeps the proven format and pacing</li>
-          <li>Full script ready to record</li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>New visuals, new words</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Keeps the hook and pacing that worked</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Script ready to record</span></li>
         </ul>
-      </div>
-      <div class="feat-card feat-card-c">
-        <div class="feat-icon fi-c">
-          <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
-            <path d="M8 22L15 8l7 14" stroke="white" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-            <path d="M10.5 17h9" stroke="white" stroke-width="1.3" stroke-linecap="round"/>
-          </svg>
+        <p class="feat-best"><span>Best for</span>Turning a rival&rsquo;s hit into your own</p>
+      </article>
+      <article class="feat-card feat-card-c">
+        <div class="feat-top">
+          <div class="feat-icon fi-c" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 5.2v3.2M10.4 6.8h3.2"/></svg>
+          </div>
+          
         </div>
-        <div class="feat-tag tag-c">A3 · Counter-Angle</div>
-        <h3 class="feat-title">Opposite take,<br>same virality.</h3>
-        <p class="feat-text">Flip the original's premise. Disagree with its claim, invert its hook, or challenge its approach — controversially and constructively.</p>
+        <span class="feat-tag tag-c">New idea from it</span>
+        <h3 class="feat-title">Fresh idea.<br>Same pull.</h3>
+        <p class="feat-text">Take what made it work and go somewhere new.</p>
         <ul class="feat-bullets">
-          <li>Finds the counternarrative angle</li>
-          <li>Builds in debate-bait hooks</li>
-          <li>Higher comment/share potential</li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>A new angle nobody else has posted</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hooks built to spark comments</span></li>
+          <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>100% original content</span></li>
         </ul>
-      </div>
+        <p class="feat-best"><span>Best for</span>Standing out in a crowded niche</p>
+      </article>
+    </div>
+    <div class="feat-cta">
+      <button class="btn-nav-cta feat-cta-btn">Start free</button>
+      <span>No card needed</span>
     </div>
   </div>
 </section>
@@ -1738,6 +1784,10 @@ document.querySelector('.btn-ghost')?.addEventListener('click', () => {
   window.parent.postMessage({ type: 'NAVIGATE_APP', url: '/auth?mode=signin' }, '*');
 });
 document.querySelector('.btn-nav-cta')?.addEventListener('click', () => {
+  window.parent.postMessage({ type: 'NAVIGATE_APP' }, '*');
+});
+
+document.querySelector('.feat-cta-btn')?.addEventListener('click', () => {
   window.parent.postMessage({ type: 'NAVIGATE_APP' }, '*');
 });
 
