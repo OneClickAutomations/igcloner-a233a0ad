@@ -32,6 +32,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { HomeRecent } from "@/components/HomeRecent";
+import { dismissAppInstall, isAppInstallHidden } from "@/lib/app-install";
 import { getResearchDashboard } from "@/lib/research.functions";
 import { ensureAnalysisThumbnails } from "@/lib/analysis-thumbs.functions";
 import {
@@ -299,6 +300,24 @@ const TYPE_BADGE: Record<string, string> = {
 
 function DashboardPageInner() {
   const navigate = useNavigate();
+  const [showGetApp, setShowGetApp] = useState(false);
+  useEffect(() => {
+    const update = () => setShowGetApp(!isAppInstallHidden());
+    const onInstalled = () => {
+      try { dismissAppInstall(localStorage); } catch {}
+      setShowGetApp(false);
+    };
+    const displayMode = window.matchMedia("(display-mode: standalone)");
+    update();
+    window.addEventListener("storage", update);
+    window.addEventListener("appinstalled", onInstalled);
+    displayMode.addEventListener("change", update);
+    return () => {
+      window.removeEventListener("storage", update);
+      window.removeEventListener("appinstalled", onInstalled);
+      displayMode.removeEventListener("change", update);
+    };
+  }, []);
   const [analyses, setAnalyses] = useState<AnalysisItem[]>([]);
   const queryClient = useQueryClient();
   const { user } = getRouteApi("/_authenticated").useRouteContext();
@@ -449,9 +468,9 @@ function DashboardPageInner() {
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <span className="dashboard-heading-icon"><BarChart3 className="h-5 w-5" /></span>
             <div><h2 className="text-xl font-bold">Home</h2><p className="text-sm text-muted-foreground">Welcome back{firstName ? `, ${firstName}` : ""}</p></div>
-            <Button asChild variant="link" className="ml-auto shrink-0 gap-2 px-0">
+            {showGetApp && <Button asChild variant="link" className="ml-auto shrink-0 gap-2 px-0">
               <Link to="/get-app" search={{ manual: true }}><Smartphone className="h-4 w-4" />Get the App</Link>
-            </Button>
+            </Button>}
           </div>
           <HomeRecent />
           <header className="dashboard-hero mt-6">

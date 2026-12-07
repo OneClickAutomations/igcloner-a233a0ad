@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { CookieConsent } from "@/components/CookieConsent";
+import { dismissAppInstall } from "@/lib/app-install";
 
 function NotFoundComponent() {
   return (
@@ -147,6 +148,25 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+
+  useEffect(() => {
+    const rememberInstalled = () => {
+      try { dismissAppInstall(localStorage); } catch {}
+    };
+    const displayMode = window.matchMedia("(display-mode: standalone)");
+    const checkInstalled = () => {
+      if (displayMode.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true) {
+        rememberInstalled();
+      }
+    };
+    checkInstalled();
+    window.addEventListener("appinstalled", rememberInstalled);
+    displayMode.addEventListener("change", checkInstalled);
+    return () => {
+      window.removeEventListener("appinstalled", rememberInstalled);
+      displayMode.removeEventListener("change", checkInstalled);
+    };
+  }, []);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {

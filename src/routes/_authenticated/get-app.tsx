@@ -47,7 +47,7 @@ function GetAppPage() {
     const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
     setPlatform(ios ? "ios" : /Android/.test(ua) ? "android" : "desktop");
     const onPrompt = (e: Event) => { e.preventDefault(); setDeferred(e as Deferred); };
-    const onInstalled = () => { setInstalled(true); rememberDismissal(); };
+    const onInstalled = () => { setInstalled(true); go(); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
@@ -58,7 +58,7 @@ function GetAppPage() {
     await deferred.prompt();
     const { outcome } = await deferred.userChoice;
     setDeferred(null);
-    if (outcome === "accepted") { setInstalled(true); rememberDismissal(); }
+    if (outcome === "accepted") { setInstalled(true); go(); }
   };
 
   if (!platform) return null;
@@ -89,7 +89,7 @@ function GetAppPage() {
       </div>
 
       <label className="mt-6 flex cursor-pointer items-center gap-3 text-base text-foreground">
-        <input type="checkbox" checked={dontShow} onChange={(e) => { setDontShow(e.target.checked); if (e.target.checked) rememberDismissal(); }} className="h-5 w-5 accent-primary" />
+        <input type="checkbox" checked={dontShow} onChange={(e) => { setDontShow(e.target.checked); if (e.target.checked) go(); }} className="h-5 w-5 accent-primary" />
         Don't show this again
       </label>
       <Button variant="ghost" onClick={go} className="mt-3 rounded-full">{installed ? "Continue to dashboard" : "Skip for now"}</Button>

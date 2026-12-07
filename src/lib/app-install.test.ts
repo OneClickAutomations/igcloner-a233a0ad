@@ -1,21 +1,46 @@
-import { describe, expect, it } from "vitest";
-import { APP_INSTALL_DISMISSED_KEY, dismissAppInstall, shouldSkipAppInstall } from "./app-install";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { APP_INSTALL_DISMISSED_KEY, dismissAppInstall, isAppInstallHidden, shouldSkipAppInstall } from "./app-install";
 
 describe("app install reminders", () => {
+  afterEach(() => vi.unstubAllGlobals());
   it("remembers Skip and Don't show again across visits", () => {
     const values = new Map<string, string>();
     dismissAppInstall({ setItem: (key, value) => { values.set(key, value); } });
     expect(values.get(APP_INSTALL_DISMISSED_KEY)).toBe("1");
     expect(shouldSkipAppInstall(false, false, values.has(APP_INSTALL_DISMISSED_KEY))).toBe(true);
   });
-  it("allows the dashboard link to reopen dismissed install instructions", () => {
-    expect(shouldSkipAppInstall(true, false, true)).toBe(false);
+  it("never reopens dismissed install instructions, even through a manual link", () => {
+    expect(shouldSkipAppInstall(true, false, true)).toBe(true);
   });
-  it("skips automatic reminders for installed apps but allows manual access", () => {
+  it("skips both automatic and manual reminders for installed apps", () => {
     expect(shouldSkipAppInstall(false, true, false)).toBe(true);
-    expect(shouldSkipAppInstall(true, true, false)).toBe(false);
+    expect(shouldSkipAppInstall(true, true, false)).toBe(true);
   });
   it("shows the first reminder before installation or dismissal", () => {
     expect(shouldSkipAppInstall(false, false, false)).toBe(false);
+  });
+  it("hides the dashboard CTA when dismissal is saved", () => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("localStorage", { getItem: (key: string) => key === APP_INSTALL_DISMISSED_KEY ? "1" : null });
+    expect(isAppInstallHidden()).toBe(true);
+  });
+  it("hides the dashboard CTA inside the installed app", () => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    expect(isAppInstallHidden()).toBe(true);
+  });
+  it("hides the dashboard CTA in an installed iOS app", () => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("navigator", { standalone: true });
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    expect(isAppInstallHidden()).toBe(true);
+  });
+  it("keeps the dashboard link available to visitors who have not dismissed or installed", () => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    expect(isAppInstallHidden()).toBe(false);
   });
 });
