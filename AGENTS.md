@@ -38,5 +38,4 @@
 - Creator Studio (default /app) reuses existing engines; on-picture words are a browser text layer saved as free "final" assets that publishing prefers.
 - Key-moment shots are two consecutive scenes; the second starts on the first's end still, so assembly joins them.
 
-- /create is a stepper over existing engines; its gates/resume live in browser-safe create-flow.ts (testable). Drafts carry `flow:'v3'` so older ones open in /app.
-- Retired routes redirect only when opened without their own parameters, keeping saved links working.
+- /create step gates live in create-flow.ts; `flow:'v3'` drafts only; retired routes redirect only without params.
