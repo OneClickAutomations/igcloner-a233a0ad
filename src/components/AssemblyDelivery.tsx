@@ -77,7 +77,7 @@ export function AssemblyDelivery({section,data,busy,run,refresh,downloadClips,wi
     if(options.voiceoverPath || options.musicPath || options.sfx.length){
       try {
         const inputs=await audioInputs({data:{projectId:project.id,options}});
-        const {mixAudio}=await import('@/lib/audio-mix.client');
+        const {mixAudio}=await import('@/lib/audio-mix');
         const mix=await mixAudio(inputs.layers,inputs.seconds);
         const base64=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(new Blob([mix.bytes as BlobPart],{type:'audio/wav'}));});
         const saved=await upload({data:{projectId:project.id,kind:'music',mime:'audio/wav',base64}});
