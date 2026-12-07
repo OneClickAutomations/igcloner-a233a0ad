@@ -1,6 +1,6 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Home, Wand2, Calendar as CalendarIcon, Settings as SettingsIcon, LogOut, FolderOpen, Coins } from "lucide-react";
+import { Home, Wand2, Calendar as CalendarIcon, Settings as SettingsIcon, LogOut, FolderOpen, Coins, Microscope } from "lucide-react";
 import { NAV_ITEMS, creditSummary } from "@/lib/create-flow";
 import { getCreditBalance } from "@/lib/credits.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,8 +23,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
-const ICONS = { '/dashboard': Home, '/create': Wand2, '/library': FolderOpen, '/calendar': CalendarIcon, '/settings': SettingsIcon } as const;
-const TONES = { '/dashboard': ['purple', 'pink'], '/create': ['pink', 'rose'], '/library': ['purple', 'pink'], '/calendar': ['amber', 'orange'], '/settings': ['slate', 'slate'] } as const;
+const ICONS = { '/dashboard': Home, '/create': Wand2, '/research': Microscope, '/library': FolderOpen, '/calendar': CalendarIcon, '/settings': SettingsIcon } as const;
+const TONES = { '/dashboard': ['purple', 'pink'], '/create': ['pink', 'rose'], '/research': ['purple', 'violet'], '/library': ['purple', 'pink'], '/calendar': ['amber', 'orange'], '/settings': ['slate', 'slate'] } as const;
 const items = NAV_ITEMS.map(i => ({ ...i, icon: ICONS[i.url], t1: TONES[i.url][0], t2: TONES[i.url][1] }));
 
 export function AppSidebar() {

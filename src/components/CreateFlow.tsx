@@ -3,7 +3,7 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Check, ChevronLeft, ChevronRight, Film, Image as ImageIcon, LayoutGrid, Link2, Loader2, Save, Search, Sparkles, Wand2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Film, Image as ImageIcon, LayoutGrid, Lightbulb, Link2, Loader2, Save, Search, Sparkles, Wand2, X } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
@@ -22,12 +22,13 @@ import { prefillRemixStoryboard } from '@/lib/video-remake.functions';
 import { applyKeyMoment } from '@/lib/inspiration.functions';
 import { writeHookSentence } from '@/lib/create-flow.functions';
 import { faithfulDirection } from '@/lib/remix-directions';
-import { getLibraryContent } from '@/lib/content-library.functions';
-import { listResearchReports, getResearchReport } from '@/lib/research.functions';
+import { getLibraryContent, saveLibraryContent } from '@/lib/content-library.functions';
+import { listResearchReports, getResearchReport, createResearchReport, generateContentIdeas, getContentIdea } from '@/lib/research.functions';
 import { confirmRights, getCopyModeContext } from '@/lib/clone-copy.functions';
 import { LIKENESS_MODE, LIKENESS_OFF_MODE, LIKENESS_OFF_STATEMENT, LIKENESS_STATEMENT } from '@/lib/clone-rules';
-import { ACTION_COSTS } from '@/lib/credits';
+import { ACTION_COSTS, CREDIT_BALANCE_KEY, parseInsufficientCredits } from '@/lib/credits';
 import { takePendingSourceUrl } from '@/lib/pending-source-url';
+import { REPORT_KINDS, ideaFlow, ideaProjectData, ideaSeed, ideaWrapup, remakeCandidates, reportSubject, type IdeaSeed, type ReportMode } from '@/lib/create-flow';
 import { EMPTY_FLOW, beatCards, changeSummary, confirmedHook, draftStepNumber, flowInstructions, flowSteps, hookConfirmed, isFlowDraft, proposedHook, remakeEdits, restoreFlow, resumeStepKey, speechModeFor, stepBlocker, stepLabel, type FlowChanges, type FlowKind, type FlowState, type StepKey } from '@/lib/create-flow';
 
 const route = getRouteApi('/_authenticated/create');
@@ -55,22 +56,62 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   return <section className="space-y-3 border-b border-border pb-5 last:border-0 last:pb-0"><h3 className="text-lg font-bold">{title}</h3>{children}</section>;
 }
 
-/** Saved research reports as a post picker: choosing a post fills the link. */
-function IdeaPicker({ onPick }: { onPick: (url: string) => void }) {
-  const list = useServerFn(listResearchReports), get = useServerFn(getResearchReport);
-  const [reportId, setReportId] = useState('');
+/** Research inside Create: run a new report or open a saved one, then pick a post to remake or an idea to make. */
+function IdeaPicker({ onPick, onPickIdea }: { onPick: (url: string, kind: FlowKind) => void; onPickIdea: (idea: any) => void }) {
+  const qc = useQueryClient();
+  const list = useServerFn(listResearchReports), get = useServerFn(getResearchReport), run = useServerFn(createResearchReport), ideasFn = useServerFn(generateContentIdeas);
+  const [reportId, setReportId] = useState(''), [mode, setMode] = useState<ReportMode>('competitor'), [subject, setSubject] = useState(''), [busy, setBusy] = useState<'' | 'report' | 'ideas'>('');
   const { data: reports, isLoading } = useQuery({ queryKey: ['create-idea-reports'], queryFn: () => list() });
   const ready = (reports?.reports ?? []).filter(r => r.status === 'ready' || r.status === 'completed' || r.status === 'complete');
   const { data: report, isFetching } = useQuery({ queryKey: ['create-idea-report', reportId], queryFn: () => get({ data: { id: reportId } }), enabled: !!reportId });
-  const posts: any[] = ((report?.report.dna_report as any)?.topPosts ?? []).filter((p: any) => p?.url);
-  return <div className="mt-4 space-y-4 rounded-xl border border-border bg-card p-4">
-    <p className="text-sm text-muted-foreground">Pick a top post from your research. Choosing one fills the link and starts its breakdown ({ACTION_COSTS.analysis} plan credits; free if you analyzed it recently).</p>
-    {isLoading ? <p className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin"/>Loading your research…</p> : ready.length === 0 ? <p className="text-sm">You have no finished research yet.</p> : <label className="block text-sm font-semibold">Research report<select aria-label="Research report" className="mt-2 w-full rounded-md border border-input bg-background p-3 text-base" value={reportId} onChange={e => setReportId(e.target.value)}><option value="">Choose a report</option>{ready.map(r => <option key={r.id} value={r.id}>{r.subject}</option>)}</select></label>}
-    {isFetching && <p className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin"/>Loading posts…</p>}
-    {reportId && !isFetching && posts.length === 0 && <p className="text-sm">This report has no post links saved.</p>}
-    <ul className="grid gap-3 sm:grid-cols-2">{posts.map((p, i) => <li key={p.url} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">#{i + 1} · {p.type ?? 'post'}{p.engagement ? ` · ${p.engagement} interactions` : ''}</p><p className="line-clamp-3 break-words text-sm">{String(p.caption || 'No caption saved')}</p><div className="mt-auto flex flex-wrap gap-2"><Button size="sm" onClick={() => onPick(p.url)}>Use this post · {ACTION_COSTS.analysis} credits</Button><Button size="sm" variant="outline" asChild><a href={p.url} target="_blank" rel="noreferrer">View</a></Button></div></li>)}</ul>
-    <Button variant="link" className="h-auto p-0" asChild><Link to="/research">Run new research</Link></Button>
+  const posts = remakeCandidates(report?.report.dna_report);
+  const ideas = [...((report as any)?.ideas ?? [])].sort((x: any, y: any) => Number(y.virality_score ?? 0) - Number(x.virality_score ?? 0)).slice(0, 9);
+  const kind = REPORT_KINDS.find(k => k.mode === mode) ?? REPORT_KINDS[0];
+  const fail = (e: unknown) => { const short = parseInsufficientCredits(e); toast.error(short ? `Not enough credits: this costs ${short.required} and you have ${short.available}.` : (e as Error).message); };
+  const runNew = async () => {
+    const value = reportSubject(mode, subject);
+    if (!value) { toast.error('Type what to research first.'); return; }
+    setBusy('report');
+    try { const { id } = await run({ data: { mode, subject: value } }); await qc.invalidateQueries({ queryKey: ['create-idea-reports'] }); setReportId(id); toast.success('Report ready. Pick a post or an idea below.'); }
+    catch (e) { fail(e); } finally { setBusy(''); qc.invalidateQueries({ queryKey: CREDIT_BALANCE_KEY }); }
+  };
+  const makeIdeas = async () => {
+    setBusy('ideas');
+    try { await ideasFn({ data: { id: reportId, mode: 'replace', preferences: { goal: '', niche: '', toneOfVoice: '', keywords: [] } } }); await qc.invalidateQueries({ queryKey: ['create-idea-report', reportId] }); }
+    catch (e) { fail(e); } finally { setBusy(''); qc.invalidateQueries({ queryKey: CREDIT_BALANCE_KEY }); }
+  };
+  return <div className="mt-4 space-y-5 rounded-xl border border-border bg-card p-4">
+    <form className="space-y-3" onSubmit={e => { e.preventDefault(); if (!busy) void runNew(); }}>
+      <p className="text-base font-semibold">Run a new report</p>
+      <div role="radiogroup" aria-label="Report type" className="flex flex-wrap gap-2">{REPORT_KINDS.map(k => <button key={k.mode} type="button" role="radio" aria-checked={mode === k.mode} onClick={() => setMode(k.mode)} className={`min-h-11 rounded-full border px-4 py-2 text-sm font-semibold ${mode === k.mode ? 'border-accent-primary bg-accent-primary/15 ring-1 ring-accent-primary' : 'border-border hover:border-accent-primary/60'}`}>{k.title}</button>)}</div>
+      <div className="flex flex-col gap-3 sm:flex-row"><Input aria-label={kind.label} className="min-h-11 flex-1 text-base" placeholder={kind.placeholder} value={subject} onChange={e => setSubject(e.target.value)}/><Button type="submit" className="min-h-11" disabled={!!busy}>{busy === 'report' ? <><Loader2 className="size-4 animate-spin"/>Working… up to a minute</> : `Run report · ${ACTION_COSTS.report} credits`}</Button></div>
+      <p className="text-sm text-muted-foreground">Free when you ran the same subject in the last 12 hours.</p>
+    </form>
+    <div className="border-t border-border pt-4">
+      {isLoading ? <p className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin"/>Loading your research…</p> : ready.length === 0 ? <p className="text-sm text-muted-foreground">You have no finished reports yet. Run one above.</p> : <label className="block text-sm font-semibold">Or open a report you already ran<select aria-label="Research report" className="mt-2 w-full rounded-md border border-input bg-background p-3 text-base" value={reportId} onChange={e => setReportId(e.target.value)}><option value="">Choose a report</option>{ready.map(r => <option key={r.id} value={r.id}>{r.subject} ({r.mode})</option>)}</select></label>}
+    </div>
+    {isFetching && <p className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin"/>Loading the report…</p>}
+    {reportId && !isFetching && report && <>
+      <section aria-label="Posts to remake" className="space-y-3">
+        <h4 className="text-base font-bold">Posts to remake</h4>
+        <p className="text-sm text-muted-foreground">Choosing one fills the link and starts its breakdown ({ACTION_COSTS.analysis} plan credits; free if you analyzed it recently).</p>
+        {posts.length === 0 && <p className="text-sm">This report has no post links saved.</p>}
+        <ul className="grid gap-3 sm:grid-cols-2">{posts.map(p => <li key={p.url} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{p.labels.join(' · ')} · {p.kind}{p.engagement != null ? ` · ${p.engagement} interactions` : ''}</p><p className="line-clamp-3 break-words text-sm">{p.caption || 'No caption saved'}</p><div className="mt-auto flex flex-wrap gap-2"><Button size="sm" onClick={() => onPick(p.url, p.kind)}>Remake this post · {ACTION_COSTS.analysis} credits</Button><Button size="sm" variant="outline" asChild><a href={p.url} target="_blank" rel="noreferrer">View</a></Button></div></li>)}</ul>
+      </section>
+      <section aria-label="Ideas to make" className="space-y-3 border-t border-border pt-4">
+        <h4 className="text-base font-bold">Ideas to make</h4>
+        {ideas.length === 0 ? <div className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 text-sm text-muted-foreground">No ideas written for this report yet.</p><Button variant="outline" disabled={!!busy} onClick={makeIdeas}>{busy === 'ideas' ? <><Loader2 className="size-4 animate-spin"/>Writing ideas…</> : `Write 25 ideas · ${ACTION_COSTS.ideas} credits`}</Button></div>
+          : <ul className="grid gap-3 sm:grid-cols-2">{ideas.map((i: any) => <li key={i.id} className="flex min-w-0 flex-col gap-2 rounded-lg border border-border p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{i.format}{i.virality_score != null ? ` · viral score ${i.virality_score}` : ''}</p><p className="break-words font-semibold">{i.title}</p><p className="line-clamp-3 break-words text-sm text-muted-foreground">{i.hook}</p><div className="mt-auto pt-1"><Button size="sm" onClick={() => onPickIdea(i)}>Create this · free to start</Button></div></li>)}</ul>}
+      </section>
+    </>}
+    <Button variant="link" className="h-auto p-0" asChild><Link to="/research">Open the full Research page</Link></Button>
   </div>;
+}
+
+/** The research idea a project is built from, shown wherever the source post would be. */
+function IdeaSummary({ idea }: { idea: IdeaSeed }) {
+  const rows = [['Hook', idea.hook], ['Format', idea.format], ['Concept', idea.description], ['Caption opener', idea.captionOpener], ['Call to action', idea.cta], ['Hashtags', idea.hashtags.map(t => `#${t}`).join(' ')]].filter(r => r[1]);
+  return <dl className="grid gap-3 text-base">{rows.map(([k, v]) => <div key={k} className="grid gap-1 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3"><dt className="text-xs font-semibold uppercase tracking-wide text-review-muted sm:pt-1">{k}</dt><dd className="whitespace-pre-line break-words">{v}</dd></div>)}</dl>;
 }
 
 function PersonChoice({ analysisId, changes, onChange }: { analysisId: string; changes: FlowChanges; onChange: (p: Partial<FlowChanges>) => void }) {
@@ -96,7 +137,7 @@ export function CreateFlow() {
   const navigate = useNavigate(), qc = useQueryClient();
   const saveFn = useServerFn(saveCreationDraft), loadFn = useServerFn(loadCreationDraft), draftsFn = useServerFn(listCreationDrafts), sourcesFn = useServerFn(creationSources);
   const analysisFn = useServerFn(getAnalysisById), libraryFn = useServerFn(getLibraryContent);
-  const createFn = useServerFn(createProject), updateFn = useServerFn(updateProject), filmFn = useServerFn(createInspirationProject), prepareFn = useServerFn(prefillRemixStoryboard), keyMomentFn = useServerFn(applyKeyMoment), hookFn = useServerFn(writeHookSentence);
+  const createFn = useServerFn(createProject), updateFn = useServerFn(updateProject), filmFn = useServerFn(createInspirationProject), prepareFn = useServerFn(prefillRemixStoryboard), ideaFn = useServerFn(getContentIdea), wrapupFn = useServerFn(saveLibraryContent), keyMomentFn = useServerFn(applyKeyMoment), hookFn = useServerFn(writeHookSentence);
   const [hookWriting, setHookWriting] = useState(false), hookAsked = useRef('');
   const [state, setState] = useState<FlowState>(EMPTY_FLOW), [id, setId] = useState('');
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [saved, setSaved] = useState('');
@@ -127,6 +168,10 @@ export function CreateFlow() {
           // An older project has no saved hook answer; it resumes at review rather than being sent back.
           setId(crypto.randomUUID());
           setState(restoreFlow({ ...EMPTY_FLOW, kind, title: item.title ?? '', analysisId: item.analysis_id ?? undefined, projectId: item.id, hook: { proposed: '', answer: 'yes', correction: '' }, production: { clipsReady: item.media?.length ? 1 : 0 }, stepKey: 'review' }));
+        } else if (search.ideaId) {
+          const { idea } = await ideaFn({ data: { id: search.ideaId } });
+          if (!live) return;
+          setId(crypto.randomUUID()); setState(ideaFlow(idea));
         } else {
           if (!live) return;
           const kind: FlowKind = search.kind === 'carousel' || search.kind === 'image' ? search.kind : 'reel';
@@ -137,7 +182,7 @@ export function CreateFlow() {
       } catch (e) { toast.error((e as Error).message); }
     })();
     return () => { live = false; };
-  }, [search.draftId, search.projectId]);
+  }, [search.draftId, search.projectId, search.ideaId]);
 
   // The AI's one-sentence hook is proposed once per source, from the saved breakdown.
   // A short AI call writes it so it reads naturally; if that fails, the sentence built from the breakdown is used.
@@ -160,7 +205,7 @@ export function CreateFlow() {
   useEffect(() => {
     if (!ready) return;
     const s = current.current;
-    if (!hasDraftUrl.current && !s.analysisId && !s.url.trim()) return; // nothing worth saving yet
+    if (!hasDraftUrl.current && !s.analysisId && !s.idea && !s.url.trim()) return; // nothing worth saving yet
     const timer = setTimeout(() => { if (!closing.current) persist().catch(e => toast.error(`Draft not saved: ${e.message}`)); }, 700);
     return () => clearTimeout(timer);
   }, [state, ready]);
@@ -170,17 +215,33 @@ export function CreateFlow() {
 
   /** One project per Create run, linked to the source analysis; made when the owner leaves "Make it yours". */
   const ensureProject = async (s: FlowState): Promise<FlowState> => {
-    if (!s.analysisId) throw new Error('Paste a link or pick an idea first.');
+    if (!s.analysisId && !s.idea) throw new Error('Paste a link or pick an idea first.');
     const key = JSON.stringify([confirmedHook(s.hook), s.changes]);
     if (s.projectId && s.preparedKey === key) return s;
     const instructions = flowInstructions(s);
+    // An idea with no source post: nothing to copy, so the project starts from the idea's own words.
+    const ideaOnly = !s.analysisId ? s.idea : undefined;
+    // The idea's caption, call to action and hashtags are saved once as the Publish cards (still editable there).
+    const seedPublish = async (projectId: string) => { if (s.idea && !s.projectId) await wrapupFn({ data: { id: projectId, wrapup: ideaWrapup(s.idea) } }).catch(() => toast.warning('Your idea’s caption and hashtags could not be pre-filled on the Publish step. They are still in your notes.')); };
     if (s.kind !== 'reel') {
-      const prefs = { intent: 'A2', cloneMethod: 'A2', angle: instructions, selectedPlatforms: ['instagram'], confirmedHook: confirmedHook(s.hook) };
-      const projectId = s.projectId ?? (await createFn({ data: { analysisId: s.analysisId, format: s.kind, title: String(title(s)), userPreferences: prefs } })).project.id;
+      const hook = confirmedHook(s.hook);
+      const prefs = ideaOnly
+        ? { angle: instructions, angleConcept: ideaOnly.description, hook, textOverlay: hook, cta: ideaOnly.cta, captionOpener: ideaOnly.captionOpener, selectedFormats: [s.kind], selectedPlatforms: ['instagram'], confirmedHook: hook, researchReportId: ideaOnly.reportId }
+        : { intent: 'A2', cloneMethod: 'A2', angle: instructions, selectedPlatforms: ['instagram'], confirmedHook: hook, ...(s.idea ? { cta: s.idea.cta, captionOpener: s.idea.captionOpener, researchReportId: s.idea.reportId } : {}) };
+      const projectId = s.projectId ?? (await createFn({ data: { analysisId: s.analysisId, format: s.kind, title: String(title(s)), userPreferences: prefs, ...(ideaOnly ? { cloneMode: 'inspired' as const } : {}) } })).project.id;
       if (s.projectId) await updateFn({ data: { id: projectId, patch: { user_preferences: prefs } } });
+      else if (ideaOnly) await updateFn({ data: { id: projectId, patch: { project_data: { ...ideaProjectData({ ...ideaOnly, hook }, s.kind), wrapup: ideaWrapup(ideaOnly) } } } });
+      if (!ideaOnly) await seedPublish(projectId);
       return { ...s, projectId, preparedKey: key };
     }
-    const projectId = s.projectId ?? (await filmFn({ data: { title: String(title(s)), analysisId: s.analysisId } })).id;
+    const projectId = s.projectId ?? (await filmFn({ data: { title: String(title(s)), ...(s.analysisId ? { analysisId: s.analysisId } : {}) } })).id;
+    await seedPublish(projectId);
+    if (ideaOnly) {
+      // No source shots to copy: the scenes are written from the idea on the next step.
+      const old = s.production ?? {}, speechMode = speechModeFor(s.changes);
+      await qc.invalidateQueries({ queryKey: ['inspiration-studio'] });
+      return { ...s, projectId, preparedKey: key, production: { ...old, noShots: true, remixInstructions: instructions, prepared: true, speechMode, assembly: old['assembly'] ?? { addVoice: s.changes.sound === 'voiceover', addMusic: s.changes.sound === 'music' } } };
+    }
     const direction = { ...faithfulDirection(analysis), edits: remakeEdits(s.changes) };
     const speechMode = speechModeFor(s.changes);
     let noShots = false;
@@ -208,7 +269,7 @@ export function CreateFlow() {
   };
   const close = async () => {
     closing.current = true; setBusy(true);
-    try { await flushEngines(); if (current.current.analysisId || current.current.url.trim()) await persist(); toast.success('Saved. Pick it up any time from Library.'); await navigate({ to: '/library' }); }
+    try { await flushEngines(); if (current.current.analysisId || current.current.idea || current.current.url.trim()) await persist(); toast.success('Saved. Pick it up any time from Library.'); await navigate({ to: '/library' }); }
     catch (e) { closing.current = false; toast.error((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -222,6 +283,23 @@ export function CreateFlow() {
   </Suspense> : null;
   const beats = analysis ? beatCards(analysis) : [];
   const useSource = (analysisId: string) => { const next: FlowState = { ...current.current, analysisId, projectId: undefined, preparedKey: undefined, production: {}, hook: { proposed: '', correction: '' } }; setState(next); return next; };
+
+  const ideaOnly = !state.analysisId && !!state.idea;
+  const hookCard = (
+            <ReviewCard title="Did we get the hook right?" icon={Sparkles}>
+              <div id="hook-confirmation" className="space-y-4">
+                <p className="text-sm font-semibold uppercase tracking-wide text-review-muted">{ideaOnly ? 'Here’s the hook this idea is built on' : 'Here’s the hook/twist we think makes this work'}</p>
+                <p className="break-words text-xl font-bold leading-snug">{state.hook.proposed ? `“${state.hook.proposed}”` : hookWriting ? 'Reading the breakdown…' : 'We could not put the hook into one sentence. Tell us what it is below.'}</p>
+                <p className="font-semibold">Is that right?</p>
+                <div className="flex flex-wrap gap-3">
+                  <Button size="lg" variant={state.hook.answer === 'yes' ? 'default' : 'outline'} aria-pressed={state.hook.answer === 'yes'} disabled={!state.hook.proposed} onClick={() => patch({ hook: { ...state.hook, answer: 'yes' } })}>{state.hook.answer === 'yes' && <Check className="size-5"/>}Yes</Button>
+                  <Button size="lg" variant={state.hook.answer === 'no' ? 'default' : 'outline'} aria-pressed={state.hook.answer === 'no'} onClick={() => patch({ hook: { ...state.hook, answer: 'no' } })}>{state.hook.answer === 'no' && <Check className="size-5"/>}No — it’s actually…</Button>
+                </div>
+                {state.hook.answer === 'no' && <label className="block font-medium">What actually makes it work?<Textarea aria-label="The real hook" className="mt-2 min-h-24 text-base" placeholder="e.g. She tries to kick the bottles but misses and kicks the table, then celebrates anyway" value={state.hook.correction} onChange={e => patch({ hook: { ...state.hook, correction: e.target.value.slice(0, 300) } })}/></label>}
+                <p role="status" className={`text-sm ${hookConfirmed(state.hook) ? 'text-status-success' : 'text-review-muted'}`}>{hookConfirmed(state.hook) ? 'Confirmed. We’ll build everything around this.' : 'Answer this to continue. It is used in every step that follows.'}</p>
+              </div>
+            </ReviewCard>
+  );
 
   return <div className="review-screen creation-wizard create-flow min-h-full">
     <div className="wizard-container mx-auto max-w-6xl px-4 py-6 text-base sm:px-8">
@@ -244,6 +322,7 @@ export function CreateFlow() {
 
       <section className="min-h-64 space-y-6">
         {state.stepKey === 'start' && <>
+          {state.idea && !state.analysisId && <div role="status" className="review-card flex flex-wrap items-center gap-3 !p-5"><Lightbulb className="size-5 shrink-0 text-review-accent"/><p className="min-w-0 flex-1 break-words"><span className="font-semibold">Idea selected:</span> {state.idea.title || state.idea.hook}. Press Next to continue, or paste a post link below to model it on a real post.</p><Button variant="outline" aria-label="Remove this idea" disabled={!!state.projectId} onClick={() => patch({ idea: undefined, title: '', hook: { proposed: '', correction: '' }, changes: { ...state.changes, note: '' } })}><X className="size-4"/>Remove</Button></div>}
           <ReviewCard title="Paste an Instagram or Facebook link" icon={Link2}>
             {!state.analysisId || analyzing
               ? <AppPage key={autoUrl} embedded autoStart={!!autoUrl} initialUrl={autoUrl || state.url} onUrlChange={url => patch({ url })}
@@ -253,13 +332,14 @@ export function CreateFlow() {
             {!state.analysisId && !analyzing && <div className="mt-5 border-t border-border pt-5">
               <div className="flex flex-wrap gap-3"><Button variant="outline" aria-expanded={ideas} onClick={() => setIdeas(v => !v)}><Search className="size-4"/>Find ideas</Button>
                 {sources.length > 0 && <select aria-label="Pick a post you already analyzed" className="min-h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm" value="" onChange={e => { if (e.target.value) { const next = { ...useSource(e.target.value), stepKey: 'breakdown' as StepKey }; setState(next); } }}><option value="">Or pick a post you already analyzed · free</option>{sources.map((s, i) => <option key={s.id} value={s.id}>{s.source_account || `Saved post ${i + 1}`} — {s.instagram_url}</option>)}</select>}</div>
-              {ideas && <IdeaPicker onPick={url => { patch({ url }); setAutoUrl(url); setIdeas(false); }}/>}
+              {ideas && <IdeaPicker onPick={(url, kind) => { patch({ url, kind }); setAutoUrl(url); setIdeas(false); }} onPickIdea={idea => { const next = ideaFlow(idea); setIdeas(false); setState(next); persist(next).catch(e => toast.error(e.message)); window.scrollTo({ top: 0, behavior: 'instant' }); }}/>}
             </div>}
           </ReviewCard>
         </>}
 
+        {state.stepKey === 'breakdown' && !state.analysisId && state.idea && <ReviewCard title="Your idea from Research" icon={Lightbulb}><IdeaSummary idea={state.idea}/></ReviewCard>}
         {state.stepKey === 'breakdown' && <>
-          {!analysis ? <p className="flex items-center gap-2 py-10"><Loader2 className="size-4 animate-spin"/>Loading the breakdown…</p> : <>
+          {!state.analysisId && state.idea ? hookCard : !analysis ? <p className="flex items-center gap-2 py-10"><Loader2 className="size-4 animate-spin"/>Loading the breakdown…</p> : <>
             {beats.length === 0 && <ReviewCard title="No shot-by-shot list was saved for this post" icon={Film}><p className="text-review-muted">Open the full analysis below to see everything we found.</p></ReviewCard>}
             <ol aria-label="Beats in time order" className="grid gap-4 lg:grid-cols-2">{beats.map((b, i) => <li key={i} className="review-card !p-5">
               <div className="mb-3 flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-primary/15 text-sm font-bold text-accent-primary">{i + 1}</span><span className="font-mono text-sm font-semibold tabular-nums">{b.range}</span>{b.cut && <span className="ml-auto rounded-full border border-border px-2.5 py-0.5 text-xs font-medium capitalize text-review-muted">{b.cut}</span>}</div>
@@ -267,36 +347,28 @@ export function CreateFlow() {
               <dl className="mt-3 grid gap-2 text-sm">{([['On-screen text', b.text.length ? b.text.map(t => `“${t}”`).join(' / ') : 'None'], ['Spoken words', b.spoken || 'None'], ['Audio / music', b.audio], ['People', b.look], ['Setting', b.setting], ['Camera', b.camera]] as const).filter(r => r[1]).map(([k, v]) => <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2"><dt className="text-xs font-semibold uppercase tracking-wide text-review-muted">{k}</dt><dd className="break-words">{v}</dd></div>)}</dl>
             </li>)}</ol>
             <details className="review-card" onToggle={e => setFullOpen((e.target as HTMLDetailsElement).open)}><summary className="cursor-pointer text-base font-semibold">See the full analysis</summary>{fullOpen && state.analysisId && <div className="mt-5"><AppPage key={state.analysisId} embedded sourceAnalysisId={state.analysisId}/></div>}</details>
-            <ReviewCard title="Did we get the hook right?" icon={Sparkles}>
-              <div id="hook-confirmation" className="space-y-4">
-                <p className="text-sm font-semibold uppercase tracking-wide text-review-muted">Here’s the hook/twist we think makes this work</p>
-                <p className="break-words text-xl font-bold leading-snug">{state.hook.proposed ? `“${state.hook.proposed}”` : hookWriting ? 'Reading the breakdown…' : 'We could not put the hook into one sentence. Tell us what it is below.'}</p>
-                <p className="font-semibold">Is that right?</p>
-                <div className="flex flex-wrap gap-3">
-                  <Button size="lg" variant={state.hook.answer === 'yes' ? 'default' : 'outline'} aria-pressed={state.hook.answer === 'yes'} disabled={!state.hook.proposed} onClick={() => patch({ hook: { ...state.hook, answer: 'yes' } })}>{state.hook.answer === 'yes' && <Check className="size-5"/>}Yes</Button>
-                  <Button size="lg" variant={state.hook.answer === 'no' ? 'default' : 'outline'} aria-pressed={state.hook.answer === 'no'} onClick={() => patch({ hook: { ...state.hook, answer: 'no' } })}>{state.hook.answer === 'no' && <Check className="size-5"/>}No — it’s actually…</Button>
-                </div>
-                {state.hook.answer === 'no' && <label className="block font-medium">What actually makes it work?<Textarea aria-label="The real hook" className="mt-2 min-h-24 text-base" placeholder="e.g. She tries to kick the bottles but misses and kicks the table, then celebrates anyway" value={state.hook.correction} onChange={e => patch({ hook: { ...state.hook, correction: e.target.value.slice(0, 300) } })}/></label>}
-                <p role="status" className={`text-sm ${hookConfirmed(state.hook) ? 'text-status-success' : 'text-review-muted'}`}>{hookConfirmed(state.hook) ? 'Confirmed. We’ll build everything around this.' : 'Answer this to continue. It is used in every step that follows.'}</p>
-              </div>
-            </ReviewCard>
+            {hookCard}
           </>}
         </>}
 
-        {state.stepKey === 'yours' && state.analysisId && <>
+        {state.stepKey === 'yours' && (state.analysisId || state.idea) && <>
           <ReviewCard title="What are you making?" icon={Wand2}>
             <div role="radiogroup" aria-label="What are you making?" className="grid gap-4 sm:grid-cols-3">{KINDS.map(k => <Button key={k.id} type="button" role="radio" aria-checked={state.kind === k.id} variant="outline" disabled={!!state.projectId} className={`wizard-choice ${state.kind === k.id ? 'wizard-selected' : ''}`} onClick={() => patch({ kind: k.id })}><span className="flex w-full items-center justify-between"><k.Icon className="size-6 text-review-accent"/>{state.kind === k.id && <Check className="size-5 text-review-accent"/>}</span><span className="text-xl font-bold">{k.label}</span><span className="text-sm font-normal leading-relaxed text-review-muted">{k.note}</span></Button>)}</div>
             {state.projectId && <p className="mt-4 text-sm text-review-muted">The format is set for this project. Start a new one from Create to make something else.</p>}
           </ReviewCard>
-          <ReviewCard title="What should change?" icon={Wand2}><div className="space-y-5">
+          {state.idea && <ReviewCard title="From your research idea" icon={Lightbulb}><IdeaSummary idea={state.idea}/><p className="mt-4 text-sm text-review-muted">These words are in your notes below and will already be filled in on the Publish step.</p></ReviewCard>}
+          {!state.analysisId ? <ReviewCard title="Your notes" icon={Wand2}><div className="space-y-5">
+            {state.kind === 'reel' && <Group title="Sound"><Chips label="Sound" value={state.changes.sound} options={[{ id: 'music', label: 'New music' }, { id: 'voiceover', label: 'Voiceover' }, { id: 'none', label: 'None' }]} onChange={sound => change({ sound })}/></Group>}
+            <Group title="What to make"><Textarea aria-label="Notes for this idea" className="min-h-48 text-base" placeholder="Describe what to make, in your own words." value={state.changes.note} onChange={e => change({ note: e.target.value.slice(0, 1200) })}/></Group>
+          </div></ReviewCard> : <ReviewCard title="What should change?" icon={Wand2}><div className="space-y-5">
             <PersonChoice analysisId={state.analysisId} changes={state.changes} onChange={change}/>
             <Group title="Outfit"><Chips label="Outfit" value={state.changes.outfit} options={[{ id: 'keep', label: 'Keep' }, { id: 'color', label: 'Change color' }, { id: 'style', label: 'Change style' }]} onChange={outfit => change({ outfit })}/>{state.changes.outfit !== 'keep' && <Input aria-label="Describe the outfit change" placeholder={state.changes.outfit === 'color' ? 'e.g. the same set in deep red' : 'e.g. a tailored cream suit'} value={state.changes.outfitNote} onChange={e => change({ outfitNote: e.target.value })}/>}</Group>
             <Group title="Setting"><Chips label="Setting" value={state.changes.setting} options={[{ id: 'keep', label: 'Keep' }, { id: 'change', label: 'Change' }]} onChange={setting => change({ setting })}/>{state.changes.setting === 'change' && <Input aria-label="Describe the new setting" placeholder="e.g. a rooftop at sunset" value={state.changes.settingNote} onChange={e => change({ settingNote: e.target.value })}/>}</Group>
             <Group title="Text on screen"><Chips label="Text on screen" value={state.changes.text} options={[{ id: 'keep', label: 'Keep words' }, { id: 'rewrite', label: 'Rewrite' }]} onChange={text => change({ text })}/>{state.changes.text === 'rewrite' && <Input aria-label="New on-screen words" placeholder="The new words to show" value={state.changes.textNote} onChange={e => change({ textNote: e.target.value })}/>}</Group>
             {state.kind === 'reel' && <Group title="Sound"><Chips label="Sound" value={state.changes.sound} options={[{ id: 'music', label: 'Keep style with new music' }, { id: 'voiceover', label: 'Voiceover' }, { id: 'none', label: 'None' }]} onChange={sound => change({ sound })}/></Group>}
-            <Group title="Anything else?"><Textarea aria-label="Anything else to change" className="min-h-24 text-base" placeholder="Optional. Say it in your own words." value={state.changes.note} onChange={e => change({ note: e.target.value.slice(0, 600) })}/></Group>
-          </div></ReviewCard>
-          <div role="status" aria-live="polite" className="review-card !p-5"><p className="text-xs font-semibold uppercase tracking-wide text-review-muted">Your plan</p><p className="mt-2 break-words text-lg font-semibold leading-snug">{changeSummary(state.changes, state.kind)}</p>{confirmedHook(state.hook) && <p className="mt-2 break-words text-sm text-review-muted">Built around: “{confirmedHook(state.hook)}”</p>}{state.projectId && <p className="mt-3 text-sm text-status-warning">Changing these choices rebuilds your shot list. Pictures you already made stay in your history.</p>}</div>
+            <Group title="Anything else?"><Textarea aria-label="Anything else to change" className="min-h-24 text-base" placeholder="Optional. Say it in your own words." value={state.changes.note} onChange={e => change({ note: e.target.value.slice(0, 1200) })}/></Group>
+          </div></ReviewCard>}
+          <div role="status" aria-live="polite" className="review-card !p-5"><p className="text-xs font-semibold uppercase tracking-wide text-review-muted">Your plan</p><p className="mt-2 break-words text-lg font-semibold leading-snug">{changeSummary(state.changes, state.kind, ideaOnly)}</p>{confirmedHook(state.hook) && <p className="mt-2 break-words text-sm text-review-muted">Built around: “{confirmedHook(state.hook)}”</p>}{state.projectId && <p className="mt-3 text-sm text-status-warning">Changing these choices rebuilds your shot list. Pictures you already made stay in your history.</p>}</div>
           <p className="text-sm text-review-muted">Next sets up your project. That part is free; pictures and video show their price before they run.</p>
         </>}
 

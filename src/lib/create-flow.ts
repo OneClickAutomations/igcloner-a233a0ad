@@ -4,6 +4,7 @@
 export const NAV_ITEMS = [
   { title: 'Home', url: '/dashboard' },
   { title: 'Create', url: '/create' },
+  { title: 'Research', url: '/research' },
   { title: 'Library', url: '/library' },
   { title: 'Calendar', url: '/calendar' },
   { title: 'Settings', url: '/settings' },
@@ -38,6 +39,8 @@ export type FlowState = {
   analysisId?: string; projectId?: string;
   hook: FlowHook; changes: FlowChanges;
   preparedKey?: string; production?: Record<string, unknown>; publishing?: boolean;
+  /** A research idea carried into this project (its words fill the notes and the publish cards). */
+  idea?: IdeaSeed;
 };
 export const EMPTY_FLOW: FlowState = { flow: 'v3', kind: 'reel', stepKey: 'start', url: '', title: '', hook: { proposed: '', correction: '' }, changes: DEFAULT_CHANGES };
 
@@ -54,7 +57,7 @@ export function confirmedHook(hook: FlowHook) {
 export function stepBlocker(state: FlowState, key: StepKey): string {
   const steps = flowSteps(state.kind), i = steps.indexOf(key);
   if (i < 0) return 'That step is not part of this project.';
-  if (i >= 1 && !state.analysisId) return 'Paste a link or pick an idea first.';
+  if (i >= 1 && !state.analysisId && !state.idea) return 'Paste a link or pick an idea first.';
   if (i >= 2 && !hookConfirmed(state.hook)) return 'Confirm the hook first: answer Yes, or tell us what it actually is.';
   if (i >= 3 && !state.projectId) return 'Finish “Make it yours” first.';
   const clips = Number(state.production?.['clipsReady'] ?? 0);
@@ -120,7 +123,8 @@ export function beatCards(analysis: any): Beat[] {
 }
 
 /** Live plain-English summary shown under the chips. */
-export function changeSummary(c: FlowChanges, kind: FlowKind = 'reel'): string {
+export function changeSummary(c: FlowChanges, kind: FlowKind = 'reel', ideaOnly = false): string {
+  if (ideaOnly) return `We’ll make this idea as ${kind === 'reel' ? 'a reel' : kind === 'carousel' ? 'a carousel' : 'an image'}${kind === 'reel' ? `, with ${c.sound === 'music' ? 'new music' : c.sound === 'voiceover' ? 'a voiceover' : 'no sound added'}` : ''}.${c.note.trim() ? ` ${c.note.trim()}` : ''}`;
   const parts = [
     c.person === 'me' ? 'the exact same person (you, or with their permission)' : c.person === 'change' ? `a different person${c.personNote.trim() ? ` (${c.personNote.trim()})` : ''}` : 'the same look with a new face',
     c.outfit === 'keep' ? 'the same outfit' : `${c.outfit === 'color' ? 'the same outfit in a new colour' : 'a new outfit style'}${c.outfitNote.trim() ? ` (${c.outfitNote.trim()})` : ''}`,
@@ -141,9 +145,9 @@ export function remakeEdits(c: FlowChanges) {
 }
 /** Owner instructions carried into every later prompt: the confirmed hook first. Kept short so prompts stay uncluttered;
  *  video changes travel as named edits, so only pictures also get the written summary. */
-export function flowInstructions(state: Pick<FlowState, 'hook' | 'changes' | 'kind'>): string {
+export function flowInstructions(state: Pick<FlowState, 'hook' | 'changes' | 'kind'> & { idea?: IdeaSeed; analysisId?: string }): string {
   const hook = confirmedHook(state.hook), note = state.changes.note.trim();
-  const rest = state.kind === 'reel' ? (note ? `Also: ${note}` : '') : changeSummary(state.changes, state.kind);
+  const rest = state.idea && !state.analysisId ? note : state.kind === 'reel' ? (note ? `Also: ${note}` : '') : changeSummary(state.changes, state.kind);
   return [hook ? `The key moment that must land: ${hook}.` : '', rest].filter(Boolean).join(' ').slice(0, 2000);
 }
 export function speechModeFor(c: FlowChanges): 'voiceover' | 'silent' { return c.sound === 'voiceover' ? 'voiceover' : 'silent'; }
@@ -196,4 +200,101 @@ export const LIVE_CLIP = ['claimed', 'submitting', 'queued', 'in_progress', 'col
 export const LIVE_RENDER = ['claimed', 'submitting', 'queued', 'fetching', 'rendering', 'saving'] as const;
 export function isRendering(clipStatuses: (string | null | undefined)[], renderStatuses: (string | null | undefined)[]): boolean {
   return clipStatuses.some(s => (LIVE_CLIP as readonly string[]).includes(String(s))) || renderStatuses.some(s => (LIVE_RENDER as readonly string[]).includes(String(s)));
+}
+
+// ── Research → Create ────────────────────────────────────────────────
+/** Reel / Carousel / Image from a scraped post type ("Video", "Sidecar", "Image") or an idea format ("Reel", "Story", "Post"). */
+export function kindFromPostType(type: unknown): FlowKind {
+  const t = String(type ?? '').toLowerCase();
+  if (/sidecar|carousel|album|slide/.test(t)) return 'carousel';
+  if (/video|reel|clip|story/.test(t)) return 'reel';
+  if (/image|photo|picture|post/.test(t)) return 'image';
+  return 'reel';
+}
+/** "Remake this post": the Create address fields for a research post, or null when it has no usable link. */
+export function remakeSearch(post: { url?: unknown; type?: unknown } | null | undefined): { url: string; kind: FlowKind } | null {
+  const url = String(post?.url ?? '').trim();
+  if (url.length > 600 || !/^https:\/\/(?:[\w-]+\.)?(?:instagram\.com|facebook\.com|fb\.watch)\//i.test(url)) return null;
+  return { url, kind: kindFromPostType(post?.type) };
+}
+export type RemakePost = { url: string; kind: FlowKind; labels: string[]; caption: string; engagement: number | null };
+/** Every post in a report worth remaking (top posts, most liked, most commented, proven hooks), one entry per link. */
+export function remakeCandidates(dna: any): RemakePost[] {
+  const out = new Map<string, RemakePost>();
+  const add = (post: any, label: string, caption?: unknown) => {
+    const s = remakeSearch(post); if (!s) return;
+    const had = out.get(s.url);
+    if (had) { if (!had.labels.includes(label)) had.labels.push(label); if (!had.caption) had.caption = clean(caption, 240); return; }
+    const n = Number(post?.engagement);
+    out.set(s.url, { ...s, labels: [label], caption: clean(caption, 240), engagement: Number.isFinite(n) && post?.engagement != null ? n : null });
+  };
+  const perf = dna?.performanceMetrics ?? {};
+  (Array.isArray(dna?.topPosts) ? dna.topPosts : []).forEach((p: any, i: number) => add(p, `Top post #${i + 1}`, p?.caption));
+  for (const [key, label] of [['highestLikedPost', 'Most liked'], ['highestCommentedPost', 'Most commented']] as const) {
+    const p = perf[key] ?? dna?.[key];
+    if (p) add({ url: p.url, type: p.postType ?? p.type, engagement: p.likes != null && p.comments != null ? Number(p.likes) + Number(p.comments) : null }, label, p.captionExcerpt ?? p.caption);
+  }
+  for (const h of (Array.isArray(dna?.hookAnalysis?.provenHooks) ? dna.hookAnalysis.provenHooks : [])) {
+    const url = h?.sourceUrl ?? h?.url;
+    add({ url, type: h?.postType ?? out.get(String(url ?? ''))?.kind, engagement: h?.engagementOnThisPost }, 'Proven hook', h?.actualOpeningLine);
+  }
+  return [...out.values()];
+}
+
+export type IdeaSeed = { id?: string; reportId?: string; title: string; hook: string; format: string; description: string; captionOpener: string; cta: string; hashtags: string[] };
+export function ideaSeed(idea: any): IdeaSeed {
+  const tags: unknown[] = Array.isArray(idea?.hashtags) ? idea.hashtags : [];
+  return {
+    ...(idea?.id ? { id: String(idea.id) } : {}), ...(idea?.research_report_id ? { reportId: String(idea.research_report_id) } : {}),
+    title: clean(idea?.title, 200), hook: clean(idea?.hook, 300), format: clean(idea?.format, 40), description: clean(idea?.description, 600),
+    captionOpener: clean(idea?.caption_opener ?? idea?.captionOpener, 400), cta: clean(idea?.cta, 200),
+    hashtags: tags.map(t => String(t).replace(/^#+/, '').replace(/\s+/g, '')).filter(Boolean).slice(0, 30),
+  };
+}
+const hashLine = (tags: string[]) => tags.map(t => `#${t}`).join(' ');
+/** The idea written out for the "Make it yours" notes box. */
+export function ideaNotes(seed: IdeaSeed): string {
+  return [seed.hook && `Hook: ${seed.hook}`, seed.format && `Format: ${seed.format}`, seed.description && `Concept: ${seed.description}`, seed.captionOpener && `Caption opener: ${seed.captionOpener}`, seed.cta && `Call to action: ${seed.cta}`, seed.hashtags.length && `Hashtags: ${hashLine(seed.hashtags)}`].filter(Boolean).join('\n').slice(0, 1200);
+}
+/** "Create this": a fresh Create run that starts from a research idea instead of a post link. */
+export function ideaFlow(idea: any): FlowState {
+  const seed = ideaSeed(idea);
+  return { ...EMPTY_FLOW, kind: kindFromPostType(seed.format), title: seed.title, idea: seed, stepKey: 'breakdown', hook: { proposed: seed.hook, correction: '' }, changes: { ...DEFAULT_CHANGES, note: ideaNotes(seed) } };
+}
+/** The idea's words for each Publish card (the owner can still edit or rewrite them there). */
+export function ideaPublishCopy(seed: IdeaSeed) {
+  const caption = [seed.captionOpener, seed.cta].filter(Boolean).join('\n\n');
+  return { title: seed.title.slice(0, 100), caption, description: caption, hashtags: hashLine(seed.hashtags) };
+}
+/** Publish cards saved on a new project so the idea's caption, call to action and hashtags are already there. */
+export function ideaWrapup(seed: IdeaSeed) {
+  const copy = ideaPublishCopy(seed);
+  return { selected: [] as string[], copies: { instagram: copy, facebook: copy }, publishStage: 0 };
+}
+/** The saved-project fields the picture studios already read for an idea with no source post. */
+export function ideaProjectData(seed: IdeaSeed, kind: FlowKind) {
+  const common = { title: seed.title, concept: seed.description, textOverlay: seed.hook, caption: [seed.captionOpener, seed.cta].filter(Boolean).join('\n\n'), hashtags: seed.hashtags, cta: seed.cta, researchReportId: seed.reportId ?? null };
+  if (kind !== 'carousel') return common;
+  return { ...common, hook: seed.hook, slides: [
+    { index: 1, role: 'hook', headline: seed.hook, body: '', visualNote: seed.description },
+    { index: 2, role: 'value', headline: seed.title, body: seed.description, visualNote: seed.description },
+    { index: 3, role: 'cta', headline: seed.cta, body: '', visualNote: '' },
+  ], designBrief: { palette: '', typography: '', layout: '', mood: '', overlays: seed.hook } };
+}
+
+/** Research: when the Instagram data connection is rejected, say exactly what to do instead of a generic failure. */
+export const RESEARCH_KEY_MESSAGE = 'Research can’t collect Instagram data right now because the data connection was rejected. Add your own Apify key in Settings → API keys, then run it again. No credits were taken.';
+export function isDataKeyFailure(status: unknown): boolean { return status === 401 || status === 402 || status === 403; }
+export const REPORT_KINDS = [
+  { mode: 'competitor', title: 'Analyze a competitor', blurb: 'Profile, engagement, formats, posting times, proven hooks, pillars, gaps, a 30-day plan and hashtags.', label: '@handle or Instagram profile link', placeholder: '@alexhormozi or instagram.com/garyvee' },
+  { mode: 'niche', title: 'Research a niche', blurb: 'What is working across a niche right now, and where the openings are.', label: 'Niche keywords', placeholder: 'e.g. fitness coaching for busy mums' },
+  { mode: 'topic', title: 'Explore a topic', blurb: 'Angles, hooks and formats people respond to on one topic.', label: 'Topic', placeholder: 'e.g. lead generation, meal prep, credit repair' },
+] as const;
+export type ReportMode = (typeof REPORT_KINDS)[number]['mode'];
+/** "@handle", "handle" or a profile link → the bare handle the report engine expects. */
+export function reportSubject(mode: ReportMode, input: string): string {
+  const v = input.trim();
+  if (mode !== 'competitor') return v.slice(0, 200);
+  const fromUrl = v.match(/instagram\.com\/([A-Za-z0-9._]+)/i)?.[1];
+  return (fromUrl ?? v).replace(/^@+/, '').replace(/\/+$/, '').trim().slice(0, 80);
 }

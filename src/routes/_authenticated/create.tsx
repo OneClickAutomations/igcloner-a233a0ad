@@ -7,6 +7,7 @@ export const Route = createFileRoute('/_authenticated/create')({
     draftId: z.string().uuid().optional(),
     analysisId: z.string().uuid().optional(),
     projectId: z.string().uuid().optional(),
+    ideaId: z.string().uuid().optional(),
     url: z.string().max(600).optional(),
     kind: z.string().optional(),
     connected: z.coerce.boolean().optional(),

@@ -253,6 +253,8 @@ export function ImageStudio({ embeddedProjectId, wizardStage }: { embeddedProjec
               selectedPlatforms,
               platformCopy,
               branding,
+              // Publish words saved elsewhere (including a research idea's caption and hashtags) must survive this save.
+              ...((project as any)?.project_data?.wrapup ? { wrapup: (project as any).project_data.wrapup } : {}),
             } as any,
             status: activeUrl ? "complete" : "in_progress",
           },

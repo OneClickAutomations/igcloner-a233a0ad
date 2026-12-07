@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,7 @@ import {
   Search,
   Users,
   Hash,
+  Wand2,
   Loader2,
   Sparkles,
   Plus,
@@ -86,9 +87,14 @@ import {
   generateContentIdeas,
   saveIdeaToPlanner,
   retryResearchAnalysis,
+  getResearchDashboard,
+  getResearchAccess,
+  addCompetitor,
+  removeCompetitor,
 } from "@/lib/research.functions";
 import { cn } from "@/lib/utils";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { REPORT_KINDS, RESEARCH_KEY_MESSAGE, remakeCandidates, remakeSearch, reportSubject, type ReportMode } from "@/lib/create-flow";
 import { ACTION_COSTS, CREDIT_BALANCE_KEY, parseInsufficientCredits, type InsufficientCreditsInfo } from "@/lib/credits";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { IDEA_CATEGORIES, sampleConfidence, MAX_IDEAS_PER_REPORT } from "@/lib/intel-analytics";
@@ -159,12 +165,30 @@ export function ResearchPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [ideasBusy, setIdeasBusy] = useState(false);
 
-  const [tab, setTab] = useState<"niche" | "competitor" | "topic">(search.competitor ? "competitor" : "niche");
+  const [tab, setTab] = useState<"niche" | "competitor" | "topic">("competitor");
   const [niche, setNiche] = useState<string>("");
   const [competitor, setCompetitor] = useState(search.competitor ?? "");
   const [topic, setTopic] = useState("");
   const [preferences, setPreferences] = useState({ goal: "", niche: "", toneOfVoice: "", keywords: "" });
   const [insufficient, setInsufficient] = useState<InsufficientCreditsInfo | null>(null);
+  const dashFn = useServerFn(getResearchDashboard), accessFn = useServerFn(getResearchAccess), addFn = useServerFn(addCompetitor), removeFn = useServerFn(removeCompetitor);
+  const { data: dash } = useQuery({ queryKey: ["research-watchlist"], queryFn: () => dashFn(), staleTime: 30_000 });
+  const { data: access } = useQuery({ queryKey: ["research-access"], queryFn: () => accessFn(), staleTime: 5 * 60_000 });
+  const [keyProblem, setKeyProblem] = useState(false);
+  const [newHandle, setNewHandle] = useState(""), [watchBusy, setWatchBusy] = useState("");
+  const refreshWatch = () => queryClient.invalidateQueries({ queryKey: ["research-watchlist"] });
+  const showError = (e: unknown) => { const m = (e as Error).message; if (m === RESEARCH_KEY_MESSAGE) setKeyProblem(true); toast.error(m); };
+  async function addWatch() {
+    const handle = reportSubject("competitor", newHandle);
+    if (!handle) { toast.error("Type an Instagram @handle first"); return; }
+    setWatchBusy("add");
+    try { await addFn({ data: { handle } }); setNewHandle(""); await refreshWatch(); toast.success(`@${handle} added to your watchlist`); }
+    catch (e) { toast.error((e as Error).message); } finally { setWatchBusy(""); }
+  }
+  async function removeWatch(id: string) {
+    setWatchBusy(id);
+    try { await removeFn({ data: { id } }); await refreshWatch(); } catch (e) { toast.error((e as Error).message); } finally { setWatchBusy(""); }
+  }
 
   // Returns true when the error was an insufficient-credits rejection, which
   // gets a dedicated panel instead of a generic "failed" toast.
@@ -193,20 +217,24 @@ export function ResearchPage() {
     catch (e) { toast.error((e as Error).message); }
     setLoadingDetail(false);
   }
-  async function submit() {
-    const subject = tab === "niche" ? niche.trim() : tab === "competitor" ? competitor.trim() : topic.trim();
-    if (!subject) { toast.error("Please enter a subject"); return; }
+  async function runReport(mode: ReportMode, input: string) {
+    const subject = reportSubject(mode, input);
+    if (!subject) { toast.error(mode === "competitor" ? "Type an Instagram @handle or profile link" : mode === "niche" ? "Type your niche keywords" : "Type a topic"); return; }
     setCreating(true);
     setInsufficient(null);
     try {
-      const { id } = await createFn({ data: { mode: tab, subject } });
-      toast.success("Research report generated");
+      const { id } = await createFn({ data: { mode, subject } });
+      toast.success("Research report ready");
+      setKeyProblem(false);
       await refresh();
+      refreshWatch();
       navigate({ to: "/research", search: { reportId: id } });
-    } catch (e) { if (!creditError(e)) toast.error((e as Error).message); }
+    } catch (e) { if (!creditError(e)) { showError(e); refresh(); } }
     refreshCredits();
     setCreating(false);
   }
+  const submit = () => runReport(tab, tab === "niche" ? niche : tab === "competitor" ? competitor : topic);
+  const keyBlocked = keyProblem || access?.usable === false;
   async function runIdeas(mode: "replace" | "append" = "replace") {
     if (!detail?.report?.id) return;
     setIdeasBusy(true);
@@ -295,54 +323,88 @@ export function ResearchPage() {
 
       {insufficient && <InsufficientCreditsPanel info={insufficient} onDismiss={() => setInsufficient(null)} />}
 
-      <Card className="mb-10 p-5 lg:p-6">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
-          <TabsList className="mb-4 flex h-auto w-full flex-wrap justify-start gap-1 sm:w-auto">
-            <TabsTrigger value="niche" className="gap-2"><Hash className="h-4 w-4" />By Niche</TabsTrigger>
-            <TabsTrigger value="competitor" className="gap-2"><Users className="h-4 w-4" />By Competitor</TabsTrigger>
-            <TabsTrigger value="topic" className="gap-2"><Lightbulb className="h-4 w-4" />By Topic</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="niche">
-            <Label className="mb-2 block">Pick or type a niche</Label>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {NICHES.map((n) => (
-                <button
-                  key={n} type="button" onClick={() => setNiche(n)}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-sm transition",
-                    niche === n
-                      ? "border-accent-primary bg-accent-primary/10 text-accent-primary"
-                      : "border-border hover:border-border-default",
-                  )}
-                >{n}</button>
-              ))}
-            </div>
-            <Input value={niche} onChange={(e) => setNiche(e.target.value)} placeholder="e.g. Fitness Coaching" />
-          </TabsContent>
-          <TabsContent value="competitor">
-            <Label className="mb-2 block">Instagram handle / creator / brand</Label>
-            <Input value={competitor} onChange={(e) => setCompetitor(e.target.value)} placeholder="@alexhormozi or garyvee" />
-          </TabsContent>
-          <TabsContent value="topic">
-            <Label className="mb-2 block">Topic</Label>
-            <Input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Lead generation, personal branding, weight loss…" />
-          </TabsContent>
-        </Tabs>
-
-        <div className="mt-5 flex flex-col items-end gap-1.5">
-          <Button onClick={submit} disabled={creating} className="gap-2">
-            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {creating ? "Analyzing… this can take up to a minute" : `Run Research — ${ACTION_COSTS.report} credits`}
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            Re-run (free — cached) when the same subject was scraped in the last 12 hours.
-          </p>
+      {keyBlocked && (
+        <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-status-warning/50 bg-card p-4">
+          <TriangleAlert className="h-5 w-5 shrink-0 text-status-warning" />
+          <p className="min-w-0 flex-1 text-sm font-medium">Research can’t collect Instagram data right now because the data connection was rejected. Add your own Apify key in Settings → API keys, then run your report again. Nothing is charged until a report runs.</p>
+          <Button asChild variant="outline"><Link to="/settings" search={{ section: "api-keys" } as any}>Open API keys</Link></Button>
         </div>
+      )}
+
+      <div role="radiogroup" aria-label="Report type" className="mb-4 grid gap-3 md:grid-cols-3">
+        {REPORT_KINDS.map((k) => {
+          const Icon = k.mode === "competitor" ? Users : k.mode === "niche" ? Hash : Lightbulb;
+          const on = tab === k.mode;
+          return (
+            <button key={k.mode} type="button" role="radio" aria-checked={on} onClick={() => setTab(k.mode)}
+              className={cn("flex min-w-0 flex-col items-start gap-3 rounded-xl border bg-card p-5 text-left transition", on ? "border-accent-primary ring-2 ring-accent-primary/40" : "border-border hover:border-accent-primary/50")}>
+              <span className="flex w-full items-center justify-between"><IconTile icon={Icon} tone={k.mode === "competitor" ? "purple" : k.mode === "niche" ? "rose" : "amber"} size={24} />{on && <CheckCircle2 className="h-5 w-5 text-accent-primary" />}</span>
+              <span className="text-xl font-bold leading-tight">{k.title}</span>
+              <span className="text-sm leading-relaxed text-muted-foreground">{k.blurb}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <Card className="mb-10 p-5 lg:p-6">
+        {(() => {
+          const k = REPORT_KINDS.find((r) => r.mode === tab) ?? REPORT_KINDS[0];
+          const value = tab === "niche" ? niche : tab === "competitor" ? competitor : topic;
+          const set = tab === "niche" ? setNiche : tab === "competitor" ? setCompetitor : setTopic;
+          return (
+            <form onSubmit={(e) => { e.preventDefault(); if (!creating) submit(); }}>
+              <Label htmlFor="research-subject" className="mb-2 block text-base font-semibold">{k.label}</Label>
+              {tab === "niche" && (
+                <div className="mb-3 flex flex-wrap gap-2">
+                  {NICHES.map((n) => (
+                    <button key={n} type="button" onClick={() => setNiche(n)}
+                      className={cn("rounded-full border px-3 py-1 text-sm transition", niche === n ? "border-accent-primary bg-accent-primary/10 text-accent-primary" : "border-border hover:border-border-default")}>{n}</button>
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Input id="research-subject" className="min-h-11 flex-1 text-base" value={value} onChange={(e) => set(e.target.value)} placeholder={k.placeholder} />
+                <Button type="submit" disabled={creating} className="min-h-11 gap-2">
+                  {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {creating ? "Working… up to a minute" : `Run report · ${ACTION_COSTS.report} credits`}
+                </Button>
+              </div>
+              <p className="mt-3 text-sm text-muted-foreground">Costs {ACTION_COSTS.report} plan credits. Free when you ran the same subject in the last 12 hours.</p>
+            </form>
+          );
+        })()}
       </Card>
 
+      <section aria-label="Competitor watchlist" className="mb-10">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Competitor watchlist</h2>
+          <form className="flex min-w-0 gap-2" onSubmit={(e) => { e.preventDefault(); addWatch(); }}>
+            <Input aria-label="Add a competitor @handle" className="min-h-10 w-44 sm:w-56" value={newHandle} onChange={(e) => setNewHandle(e.target.value)} placeholder="@handle" />
+            <Button type="submit" variant="outline" disabled={watchBusy === "add"}>{watchBusy === "add" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add"}</Button>
+          </form>
+        </div>
+        {(dash?.watchlist ?? []).length === 0 ? (
+          <p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">No competitors yet. Add an @handle, or run a competitor report and it is added for you.</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(dash?.watchlist ?? []).map((c: any) => (
+              <li key={c.id} className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-base font-semibold">@{c.handle}</p>
+                  <Button variant="ghost" size="sm" aria-label={`Remove @${c.handle}`} disabled={watchBusy === c.id} onClick={() => removeWatch(c.id)}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  {c.last_report_id && <Button size="sm" variant="outline" onClick={() => navigate({ to: "/research", search: { reportId: c.last_report_id } })}>Open last report</Button>}
+                  <Button size="sm" disabled={creating} onClick={() => runReport("competitor", c.handle)}>{c.last_report_id ? "Re-run" : "Run report"} · {ACTION_COSTS.report} credits</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Recent research</h2>
+        <h2 className="text-lg font-semibold">Your reports</h2>
         <Button variant="ghost" size="sm" onClick={refresh} className="gap-1">
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
         </Button>
@@ -496,8 +558,8 @@ function ReportDetail({
       const res = await saveIdeaFn({ data: { idea_id: idea.id } });
       setSavedIdeas((s) => new Set(s).add(idea.id));
       const when = (res as any)?.item?.scheduled_for ?? "planner";
-      toast.success(`Saved to Planner · ${when}`, {
-        action: { label: "Open Planner", onClick: () => window.location.assign("/calendar") },
+      toast.success(`Saved to Calendar · ${when}`, {
+        action: { label: "Open Calendar", onClick: () => window.location.assign("/calendar") },
       });
     } catch (e) {
       toast.error((e as Error).message || "Could not save to planner");
@@ -701,9 +763,24 @@ function ReportDetail({
           <p className="whitespace-pre-line break-words text-sm">{String(post.caption || "Caption not available").slice(0,240)}{String(post.caption ?? "").length > 240 ? "…" : ""}</p>
           {String(post.caption ?? "").length > 240 && <details className="mt-3 text-sm"><summary className="cursor-pointer text-accent-primary">Full caption</summary><p className="mt-2 whitespace-pre-line break-words">{post.caption}</p></details>}
           <p className="mt-3 text-xs text-muted-foreground">{post.timestamp ? new Date(post.timestamp).toLocaleString("en-US", { timeZone: "UTC" }) + " UTC" : "Timestamp not available"}</p>
-          {post.url && <Button asChild variant="outline" className="mt-3 min-h-11 w-full"><a href={post.url} target="_blank" rel="noreferrer">View source post <ArrowRight className="h-4 w-4" /></a></Button>}
+          {remakeSearch(post) && <Button asChild className="mt-3 min-h-11 w-full"><Link to="/create" search={remakeSearch(post) as any}><Wand2 className="h-4 w-4" />Remake this post</Link></Button>}
+          {post.url && <Button asChild variant="outline" className="mt-2 min-h-11 w-full"><a href={post.url} target="_blank" rel="noreferrer">View source post <ArrowRight className="h-4 w-4" /></a></Button>}
         </Card>)}</div>
       </section>}
+      {(() => {
+        const top = new Set(arr(dna.topPosts).map((p: any) => p?.url));
+        const all = remakeCandidates(dna), extra = all.filter(p => !top.has(p.url));
+        if (!extra.length) return null;
+        return <section className="mb-8" aria-label="Posts worth remaking">
+          <SectionHead icon={Wand2} tone="purple" title="Posts worth remaking" sub={`Most liked, most commented and proven hooks. Remaking opens Create and breaks the post down (${ACTION_COSTS.analysis} credits; free if you analyzed it recently).`} />
+          <div className="mt-4 grid gap-3 md:grid-cols-3">{extra.map(p => <Card key={p.url} className="flex min-w-0 flex-col p-4">
+            <div className="mb-3 flex flex-wrap items-center gap-2">{p.labels.map(l => <Badge key={l} variant="secondary">{l}</Badge>)}<Badge variant="outline" className="capitalize">{p.kind}</Badge>{p.engagement != null && <span className="ml-auto text-xs font-mono">{numOrDash(p.engagement)} interactions</span>}</div>
+            <p className="whitespace-pre-line break-words text-sm">{p.caption ? `“${p.caption}”` : "Caption not available"}</p>
+            <div className="mt-auto pt-3"><Button asChild className="min-h-11 w-full"><Link to="/create" search={{ url: p.url, kind: p.kind } as any}><Wand2 className="h-4 w-4" />Remake this post</Link></Button>
+            <Button asChild variant="outline" className="mt-2 min-h-11 w-full"><a href={p.url} target="_blank" rel="noreferrer">View source post <ArrowRight className="h-4 w-4" /></a></Button></div>
+          </Card>)}</div>
+        </section>;
+      })()}
       {/* ── OPPORTUNITY + CADENCE strip ───────────────────────── */}
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard tone="green" icon={Target} label="Opportunity" value={`${score || "—"}`} sub="/ 100"
@@ -1288,8 +1365,8 @@ function IdeaCard({ idea, saved, saving, onSave, report }: { idea: any; saved: b
     <p className="break-words text-sm"><b>CTA: </b>{idea.cta}</p>
     <span className="text-xs text-accent-primary">{idea.viral_mechanism}</span>
     <div className="mt-auto grid gap-2 sm:grid-cols-2">
-      <Button className="min-h-11" onClick={useIdea} disabled={opening}>{opening ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />} Use This Idea</Button>
-      <Button className="min-h-11" variant="outline" onClick={onSave} disabled={saved || saving}><CalendarPlus className="h-4 w-4" />{saved ? "Saved" : "Save to Planner"}</Button>
+      <Button asChild className="min-h-11"><Link to="/create" search={{ ideaId: idea.id } as any}><Wand2 className="h-4 w-4" />Create this</Link></Button>
+      <Button className="min-h-11" variant="outline" onClick={onSave} disabled={saved || saving}><CalendarPlus className="h-4 w-4" />{saved ? "Saved to Calendar" : "Save to Calendar"}</Button>
       <Button className="min-h-11" variant="ghost" onClick={() => copy(idea.hook, "Hook")}><Copy className="h-4 w-4" />Copy Hook</Button>
       <Button className="min-h-11 whitespace-normal" variant="ghost" onClick={() => copy(idea.caption_opener, "Caption opener")}><Copy className="h-4 w-4 shrink-0" />Copy Caption Opener</Button>
     </div>
@@ -1326,7 +1403,7 @@ function OpportunityEngine({ ideas, ideasBusy, onGenerate, onAppend, onSaveIdea,
         const counts = list.reduce((m:Record<string,number>,i:any)=>({ ...m,[i.format]:(m[i.format]??0)+1 }),{}); const best = Object.entries(counts).sort((a,b)=>Number(b[1])-Number(a[1]))[0]?.[0];
         return <AccordionItem key={cat} value={cat} className="rounded-lg border border-border"><AccordionTrigger className="min-h-14 px-4 text-left"><span className="min-w-0"><span className="block font-semibold">{cat} ({list.length} ideas)</span><span className="text-xs text-muted-foreground">Best format: {best}</span></span></AccordionTrigger><AccordionContent className="px-4 pb-4"><div className="grid gap-4 lg:grid-cols-2">{list.map(idea=><IdeaCard key={idea.id} idea={idea} report={report} saved={savedIdeas.has(idea.id)} saving={savingIdea===idea.id} onSave={()=>onSaveIdea(idea)} />)}</div></AccordionContent></AccordionItem>;
       })}</Accordion>
-      <div className="mt-5 flex flex-col gap-2 sm:flex-row"><Button className="min-h-11 whitespace-normal" onClick={sendAll} disabled={sending || !ideas.length}>{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send All {ideas.length} to Clone Studio</Button><Button className="min-h-11" variant="outline" onClick={onExport}><Download className="h-4 w-4" />Export as PDF</Button></div>
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row"><Button className="min-h-11 whitespace-normal" onClick={sendAll} disabled={sending || !ideas.length}>{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Save all {ideas.length} as drafts</Button><Button className="min-h-11" variant="outline" onClick={onExport}><Download className="h-4 w-4" />Export as PDF</Button></div>
     </>}
   </section>;
 }

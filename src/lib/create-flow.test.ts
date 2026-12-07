@@ -4,9 +4,9 @@ import { EMPTY_FLOW, proposedHook, NAV_ITEMS, canOpen, changeSummary, confirmedH
 const base: FlowState = { ...EMPTY_FLOW, analysisId: 'a', hook: { proposed: 'She misses the bottles and kicks the table', correction: '' } };
 
 describe('sidebar', () => {
-  it('has exactly five items in order', () => {
-    expect(NAV_ITEMS.map(i => i.title)).toEqual(['Home', 'Create', 'Library', 'Calendar', 'Settings']);
-    expect(NAV_ITEMS.map(i => i.url)).toEqual(['/dashboard', '/create', '/library', '/calendar', '/settings']);
+  it('has exactly six items in order, Research third', () => {
+    expect(NAV_ITEMS.map(i => i.title)).toEqual(['Home', 'Create', 'Research', 'Library', 'Calendar', 'Settings']);
+    expect(NAV_ITEMS.map(i => i.url)).toEqual(['/dashboard', '/create', '/research', '/library', '/calendar', '/settings']);
   });
   it('shows one credit total with both balances', () => {
     expect(creditSummary(40, 33)).toEqual({ total: 73, plan: 40, video: 33 });
@@ -83,5 +83,56 @@ describe('AI hook sentence and Home status', () => {
     expect(rendering(['in_progress'], [])).toBe(true);
     expect(rendering([], ['rendering'])).toBe(true);
     expect(rendering(['failed'], ['completed', 'failed'])).toBe(false);
+  });
+});
+
+import { ideaFlow, ideaPublishCopy, ideaSeed, ideaWrapup, isDataKeyFailure, kindFromPostType, remakeCandidates, remakeSearch, reportSubject } from './create-flow';
+describe('research → create', () => {
+  it('"Remake this post" prefills the link and sets the type from the post type', () => {
+    expect(remakeSearch({ url: 'https://www.instagram.com/reel/ABC/', type: 'Video' })).toEqual({ url: 'https://www.instagram.com/reel/ABC/', kind: 'reel' });
+    expect(remakeSearch({ url: 'https://www.instagram.com/p/DEF/', type: 'Sidecar' })?.kind).toBe('carousel');
+    expect(remakeSearch({ url: 'https://www.instagram.com/p/GHI/', type: 'Image' })?.kind).toBe('image');
+    expect(remakeSearch({ url: 'javascript:alert(1)', type: 'Video' })).toBeNull();
+    expect(remakeSearch({ type: 'Video' })).toBeNull();
+  });
+  it('offers top posts, most liked, most commented and proven hooks once each', () => {
+    const list = remakeCandidates({
+      topPosts: [{ url: 'https://www.instagram.com/p/A/', type: 'Sidecar', caption: 'Five mistakes', engagement: 900 }],
+      performanceMetrics: { highestLikedPost: { url: 'https://www.instagram.com/p/A/', postType: 'Sidecar', likes: 800, comments: 100 }, highestCommentedPost: { url: 'https://www.instagram.com/reel/B/', postType: 'Video', likes: 10, comments: 300 } },
+      hookAnalysis: { provenHooks: [{ sourceUrl: 'https://www.instagram.com/reel/C/', actualOpeningLine: 'Stop doing this', engagementOnThisPost: 50 }, { actualOpeningLine: 'No link saved' }] },
+    });
+    expect(list.map(p => p.url)).toEqual(['https://www.instagram.com/p/A/', 'https://www.instagram.com/reel/B/', 'https://www.instagram.com/reel/C/']);
+    expect(list[0]).toMatchObject({ kind: 'carousel', labels: ['Top post #1', 'Most liked'], engagement: 900 });
+    expect(list[1]).toMatchObject({ kind: 'reel', labels: ['Most commented'], engagement: 310 });
+    expect(list[2]).toMatchObject({ labels: ['Proven hook'], caption: 'Stop doing this' });
+  });
+  it('"Create this" carries the idea hook, format, caption opener, CTA and hashtags into the project', () => {
+    const idea = { id: 'i1', research_report_id: 'r1', title: 'Morning routine myths', hook: 'You do not need a 5am routine', format: 'Carousel', description: 'Bust three myths', caption_opener: 'I stopped waking at 5am.', cta: 'Save this for Monday', hashtags: ['#routine', 'focus'] };
+    const flow = ideaFlow(idea);
+    expect(flow.kind).toBe('carousel');
+    expect(flow.stepKey).toBe('breakdown');
+    expect(flow.hook.proposed).toBe('You do not need a 5am routine');
+    for (const part of ['You do not need a 5am routine', 'Carousel', 'I stopped waking at 5am.', 'Save this for Monday', '#routine #focus']) expect(flow.changes.note).toContain(part);
+    expect(ideaPublishCopy(ideaSeed(idea))).toEqual({ title: 'Morning routine myths', caption: 'I stopped waking at 5am.\n\nSave this for Monday', description: 'I stopped waking at 5am.\n\nSave this for Monday', hashtags: '#routine #focus' });
+    expect(Object.keys(ideaWrapup(ideaSeed(idea)).copies)).toEqual(['instagram', 'facebook']);
+    expect(flowInstructions({ ...flow, hook: { ...flow.hook, answer: 'yes' } })).toContain('Save this for Monday');
+  });
+  it('an idea opens Create without a link but still needs the hook confirmed', () => {
+    const flow = ideaFlow({ title: 'T', hook: 'A strong opening line', format: 'Reel' });
+    expect(flow.kind).toBe('reel');
+    expect(canOpen(flow, 'breakdown')).toBe(true);
+    expect(stepBlocker(flow, 'yours')).toMatch(/Confirm the hook/);
+    expect(canOpen({ ...flow, hook: { ...flow.hook, answer: 'yes' } }, 'yours')).toBe(true);
+    expect(restoreFlow(JSON.parse(JSON.stringify(flow))).stepKey).toBe('breakdown');
+  });
+  it('maps idea formats and reads handles from profile links', () => {
+    expect(kindFromPostType('Story')).toBe('reel'); expect(kindFromPostType('Post')).toBe('image');
+    expect(reportSubject('competitor', 'https://www.instagram.com/garyvee/')).toBe('garyvee');
+    expect(reportSubject('competitor', '@alexhormozi')).toBe('alexhormozi');
+    expect(reportSubject('niche', ' fitness coaching ')).toBe('fitness coaching');
+  });
+  it('asks for a data key only when the data connection was rejected', () => {
+    expect(isDataKeyFailure(401)).toBe(true); expect(isDataKeyFailure(403)).toBe(true);
+    expect(isDataKeyFailure(500)).toBe(false); expect(isDataKeyFailure(undefined)).toBe(false);
   });
 });

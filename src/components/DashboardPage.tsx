@@ -33,8 +33,8 @@ import {
   Wand2,
 } from "lucide-react";
 import { HomeRecent } from "@/components/HomeRecent";
+import { HomeResearch } from "@/components/HomeResearch";
 import { dismissAppInstall, isAppInstallHidden } from "@/lib/app-install";
-import { getResearchDashboard } from "@/lib/research.functions";
 import { ensureAnalysisThumbnails } from "@/lib/analysis-thumbs.functions";
 import {
   Area,
@@ -233,64 +233,6 @@ function formatTone(sub?: string): string {
   return "var(--tone-pink)";
 }
 
-// ── Research intelligence rail widget ──────────────────────
-function ResearchWidget({
-  icon,
-  title,
-  empty,
-  items,
-  tone,
-  accentItems,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  empty: string;
-  items: Array<{ key: string; label: string; sub?: string; onClick: () => void }>;
-  tone: Tone;
-  accentItems?: boolean;
-}) {
-  return (
-    <div className="dash-card p-5" style={toneStyle(tone)}>
-      <div className="mb-4 flex items-center gap-3 border-b border-border pb-4">
-        <span className="tone-icon flex h-8 w-8 items-center justify-center rounded-lg">{icon}</span>
-        <h3 className="text-lg font-bold">{title}</h3>
-      </div>
-      {items.length === 0 ? (
-        <p className="px-1 py-2 text-xs leading-relaxed text-muted-foreground">{empty}</p>
-      ) : (
-        <ul className="-mx-1 space-y-1.5">
-          {items.slice(0, 5).map((it) => {
-            const c = accentItems ? formatTone(it.sub) : "var(--t1)";
-            return (
-              <li key={it.key}>
-                <Button
-                  variant="ghost"
-                  onClick={it.onClick}
-                  className="group relative flex w-full items-center gap-2.5 overflow-hidden h-auto rounded-lg py-3 pl-3.5 pr-2 text-left transition-colors hover:bg-muted/70"
-                >
-                  {accentItems && (
-                    <span
-                      className="absolute inset-y-1 left-0 w-[3px] rounded-full"
-                      style={{ background: c }}
-                    />
-                  )}
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c,  }} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{it.label}</span>
-                    {it.sub && (
-                      <span className="block truncate text-xs text-muted-foreground">{it.sub}</span>
-                    )}
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 const TYPE_BADGE: Record<string, string> = {
   reel: "var(--tone-blue)",
@@ -333,19 +275,11 @@ function DashboardPageInner() {
     clones: [],
     saved: [],
   });
-  const dashFn = useServerFn(getResearchDashboard);
   const cacheThumbsFn = useServerFn(ensureAnalysisThumbnails);
   const [cachedThumbs, setCachedThumbs] = useState<Record<string, string | null>>({});
-  const [research, setResearch] = useState<{
-    recent: any[];
-    saved: any[];
-    watchlist: any[];
-    trending: any[];
-  }>({ recent: [], saved: [], watchlist: [], trending: [] });
 
   useEffect(() => {
     loadAnalyses();
-    queryClient.fetchQuery({ queryKey: ["dashboard-research", user.id], queryFn: () => dashFn(), staleTime: 30_000 }).then(setResearch).catch(() => {});
   }, []);
 
   async function loadAnalyses() {
@@ -715,64 +649,9 @@ function DashboardPageInner() {
               </div>
             </div>
 
-            {/* Research intelligence rail */}
+            {/* Research: watchlist, latest report and top ideas */}
             <aside className="space-y-4">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-bold">Research intelligence</h2>
-              </div>
-              <ResearchWidget
-                icon={<TrendingUp className="h-4 w-4" />}
-                title="Trending Opportunities"
-                tone={{ t1: "purple", t2: "pink" }}
-                accentItems
-                empty="Run research to surface high-signal content ideas."
-                items={research.trending.map((i) => ({
-                  key: i.id,
-                  label: i.title,
-                  sub: `${i.format} · ${i.confidence_score}% confidence`,
-                  onClick: () =>
-                    navigate({ to: "/research", search: { reportId: i.research_report_id } }),
-                }))}
-              />
-              <ResearchWidget
-                icon={<Users className="h-4 w-4" />}
-                title="Competitor Watchlist"
-                tone={{ t1: "purple", t2: "violet" }}
-                empty="Research a competitor to add them here."
-                items={research.watchlist.map((c) => ({
-                  key: c.id,
-                  label: `@${c.handle}`,
-                  sub: c.display_name ?? "",
-                  onClick: () =>
-                    c.last_report_id
-                      ? navigate({ to: "/research", search: { reportId: c.last_report_id } })
-                      : navigate({ to: "/research" }),
-                }))}
-              />
-              <ResearchWidget
-                icon={<Microscope className="h-4 w-4" />}
-                title="Recent Research"
-                tone={{ t1: "green", t2: "green" }}
-                empty="No research reports yet."
-                items={research.recent.map((r) => ({
-                  key: r.id,
-                  label: r.subject,
-                  sub: `${r.mode} · ${r.status}`,
-                  onClick: () => navigate({ to: "/research", search: { reportId: r.id } }),
-                }))}
-              />
-              <ResearchWidget
-                icon={<Star className="h-4 w-4" />}
-                title="Saved Research"
-                tone={{ t1: "amber", t2: "orange" }}
-                empty="Star a report to pin it here."
-                items={research.saved.map((r) => ({
-                  key: r.id,
-                  label: r.subject,
-                  sub: `${r.mode} · score ${r.opportunity_score ?? "—"}`,
-                  onClick: () => navigate({ to: "/research", search: { reportId: r.id } }),
-                }))}
-              />
+              <HomeResearch />
             </aside>
           </div>
         </div>

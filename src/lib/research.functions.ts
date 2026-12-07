@@ -7,6 +7,7 @@ import { generateIntelJson } from "@/lib/intel-ai.server";
 import { ACTION_COSTS, InsufficientCreditsError } from "@/lib/credits";
 import { debitCredits, refundCredits } from "@/lib/credits.server";
 import { assertSampleSurvivedFiltering } from "@/lib/research-invariants";
+import { RESEARCH_KEY_MESSAGE, isDataKeyFailure } from "@/lib/create-flow";
 
 // ─────────────────────────────────────────────────────────────────────
 // Content Intelligence Engine — Research module (Phase 1)
@@ -349,7 +350,7 @@ export const createResearchReport = createServerFn({ method: "POST" })
           const { decryptApiKey } = await import("@/lib/encryption.server");
           apifyToken = decryptApiKey(keyRow.encrypted_key);
         }
-        if (!apifyToken) { console.error("[research] platform token missing"); throw new Error("We couldn't reach Instagram right now. Please try again in a few minutes."); }
+        if (!apifyToken) { console.error("[research] platform token missing"); throw Object.assign(new Error("Instagram data connection missing"), { status: 401 }); }
         const { scrapedUsable, ...collected } = await collectSignals(data.mode, data.subject, apifyToken);
         signals = collected;
         // Posts came back but filtering ate all of them: a bug, not a result.
@@ -432,7 +433,8 @@ export const createResearchReport = createServerFn({ method: "POST" })
         throw e;
       }
       const raw = e instanceof Error ? e.message : String(e);
-      const msg = /apify|api key|token|scraper/i.test(raw) ? "We couldn't reach Instagram right now. Please try again in a few minutes. No credits were taken." : raw;
+      // A rejected data connection (bad or exhausted key) is the one case with a clear fix, so say it.
+      const msg = isDataKeyFailure((e as { status?: unknown })?.status) ? RESEARCH_KEY_MESSAGE : /apify|api key|token|scraper/i.test(raw) ? "We couldn't reach Instagram right now. Please try again in a few minutes. No credits were taken." : raw;
       if (msg !== raw) console.error("[research] hidden provider error:", raw);
       await supabase
         .from("research_reports")
@@ -728,6 +730,39 @@ Return a flat JSON array of 25 objects. Nothing else.`;
     } catch (e) {
       await refundCredits(userId, ACTION_COSTS.ideas, "research_report", report.id, ideasAttemptId);
       throw e;
+    }
+  });
+
+// ── Research → Create handoff and data-connection status ────────────
+
+/** One saved idea, so Create can open with its hook, format, caption opener, CTA and hashtags. */
+export const getContentIdea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => IdInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: idea, error } = await context.supabase
+      .from("content_ideas")
+      .select("id, research_report_id, title, hook, format, description, caption_opener, cta, hashtags")
+      .eq("id", data.id)
+      .single();
+    if (error || !idea) throw new Error("Idea not found");
+    return { idea };
+  });
+
+/** Free, read-only check of the Instagram data connection research will use (own key first, then the shared one). */
+export const getResearchAccess = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { resolveApifyToken, hasOwnApifyKey, checkApifyToken } = await import("@/lib/apify.server");
+    const [token, own] = await Promise.all([resolveApifyToken(context.supabase, context.userId), hasOwnApifyKey(context.supabase, context.userId)]);
+    if (!token) return { usable: false, checked: true, source: "none" as const };
+    try {
+      const status = await checkApifyToken(token);
+      if (status !== 200) console.error("[research] data connection check failed", status, own ? "own key" : "platform token");
+      return { usable: status === 200, checked: true, source: own ? ("own" as const) : ("platform" as const) };
+    } catch {
+      // The check itself could not run; do not show a false warning.
+      return { usable: true, checked: false, source: own ? ("own" as const) : ("platform" as const) };
     }
   });
 
