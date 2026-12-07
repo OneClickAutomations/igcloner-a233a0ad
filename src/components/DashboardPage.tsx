@@ -30,6 +30,7 @@ import {
   ArrowRight,
   Loader2,
   Smartphone,
+  Wand2,
 } from "lucide-react";
 import { HomeRecent } from "@/components/HomeRecent";
 import { dismissAppInstall, isAppInstallHidden } from "@/lib/app-install";
@@ -471,9 +472,11 @@ function DashboardPageInner() {
             {showGetApp && <Button asChild variant="link" className="ml-auto shrink-0 gap-2 px-0">
               <Link to="/get-app" search={{ manual: true }}><Smartphone className="h-4 w-4" />Get the App</Link>
             </Button>}
+            <Button asChild size="sm" className={`${showGetApp ? '' : 'ml-auto'} shrink-0 gap-2 px-4`}>
+              <Link to="/create"><Wand2 className="size-4" />Create</Link>
+            </Button>
           </div>
-          <HomeRecent />
-          <header className="dashboard-hero mt-6">
+          <header className="dashboard-hero">
             <div className="dashboard-hero-copy">
               <h1><span>Steal the Strategy.</span><span>Not the Content.</span></h1>
               <p className="dashboard-hero-subline">Turn any Instagram or Facebook URL into powerful content intelligence.</p>
@@ -537,6 +540,7 @@ function DashboardPageInner() {
           <div className="mt-6 grid items-start gap-6 lg:grid-cols-3 [&>*]:min-w-0">
             {/* Recent analyses */}
             <div className="space-y-6 lg:col-span-2">
+            <HomeRecent />
             {/* ── Analyses chart (last 30 days) ───────────────── */}
             <section className="dash-card p-5" style={toneStyle({ t1: "purple", t2: "pink" })}>
               <div className="mb-4 flex items-center justify-between">
