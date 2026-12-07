@@ -37,7 +37,7 @@ const KINDS = [
   { id: 'image', label: 'Image', note: 'One picture with your message.', Icon: ImageIcon },
 ] as const;
 const HELP: Record<StepKey, string> = {
-  start: 'Pick what you are making, then paste a post link or find an idea.',
+  start: 'Paste a post link or find an idea.',
   breakdown: 'This is what happens in the post, in order. Confirm what makes it work before you go on.',
   yours: 'Tap what to keep and what to change. The summary updates as you choose.',
   stills: 'Make a picture for the start and end of each shot, then approve them. Each button shows its price first.',
@@ -240,14 +240,10 @@ export function CreateFlow() {
         })}</ol>
       </nav>
 
-      <p className="mb-5 max-w-3xl text-base leading-relaxed text-review-muted">{HELP[state.stepKey]}</p>
+      {state.stepKey !== 'start' && <p className="mb-5 max-w-3xl text-base leading-relaxed text-review-muted">{HELP[state.stepKey]}</p>}
 
       <section className="min-h-64 space-y-6">
         {state.stepKey === 'start' && <>
-          <ReviewCard title="What are you making?" icon={Wand2}>
-            <div role="radiogroup" aria-label="What are you making?" className="grid gap-4 sm:grid-cols-3">{KINDS.map(k => <Button key={k.id} type="button" role="radio" aria-checked={state.kind === k.id} variant="outline" disabled={!!state.projectId} className={`wizard-choice ${state.kind === k.id ? 'wizard-selected' : ''}`} onClick={() => patch({ kind: k.id })}><span className="flex w-full items-center justify-between"><k.Icon className="size-6 text-review-accent"/>{state.kind === k.id && <Check className="size-5 text-review-accent"/>}</span><span className="text-xl font-bold">{k.label}</span><span className="text-sm font-normal leading-relaxed text-review-muted">{k.note}</span></Button>)}</div>
-            {state.projectId && <p className="mt-4 text-sm text-review-muted">The format is set for this project. Start a new one from Create to make something else.</p>}
-          </ReviewCard>
           <ReviewCard title="Paste an Instagram or Facebook link" icon={Link2}>
             {!state.analysisId || analyzing
               ? <AppPage key={autoUrl} embedded autoStart={!!autoUrl} initialUrl={autoUrl || state.url} onUrlChange={url => patch({ url })}
@@ -288,6 +284,10 @@ export function CreateFlow() {
         </>}
 
         {state.stepKey === 'yours' && state.analysisId && <>
+          <ReviewCard title="What are you making?" icon={Wand2}>
+            <div role="radiogroup" aria-label="What are you making?" className="grid gap-4 sm:grid-cols-3">{KINDS.map(k => <Button key={k.id} type="button" role="radio" aria-checked={state.kind === k.id} variant="outline" disabled={!!state.projectId} className={`wizard-choice ${state.kind === k.id ? 'wizard-selected' : ''}`} onClick={() => patch({ kind: k.id })}><span className="flex w-full items-center justify-between"><k.Icon className="size-6 text-review-accent"/>{state.kind === k.id && <Check className="size-5 text-review-accent"/>}</span><span className="text-xl font-bold">{k.label}</span><span className="text-sm font-normal leading-relaxed text-review-muted">{k.note}</span></Button>)}</div>
+            {state.projectId && <p className="mt-4 text-sm text-review-muted">The format is set for this project. Start a new one from Create to make something else.</p>}
+          </ReviewCard>
           <ReviewCard title="What should change?" icon={Wand2}><div className="space-y-5">
             <PersonChoice analysisId={state.analysisId} changes={state.changes} onChange={change}/>
             <Group title="Outfit"><Chips label="Outfit" value={state.changes.outfit} options={[{ id: 'keep', label: 'Keep' }, { id: 'color', label: 'Change color' }, { id: 'style', label: 'Change style' }]} onChange={outfit => change({ outfit })}/>{state.changes.outfit !== 'keep' && <Input aria-label="Describe the outfit change" placeholder={state.changes.outfit === 'color' ? 'e.g. the same set in deep red' : 'e.g. a tailored cream suit'} value={state.changes.outfitNote} onChange={e => change({ outfitNote: e.target.value })}/>}</Group>
