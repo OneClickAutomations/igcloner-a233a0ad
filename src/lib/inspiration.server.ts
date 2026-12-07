@@ -1,5 +1,6 @@
 import { createVideo, pollVideo } from './inspiration-video-gateway.server';
 import { visualMotionPrompt } from './visual-generation';
+import { OMNI, FALLBACK_VIDEO_MODEL, buildVideoRequest, clipResolution, clipSeconds, supportsEndFrame, type VideoModelId } from './video-models';
 import { toBase64 } from './analysis-ai.server';
 import { friendlyVideoError } from './friendly-errors';
 
@@ -27,20 +28,24 @@ export async function submitApprovedAttempt(attempt: any, apiKey: string) {
   if (!won) return;
   const config = { baseURL: 'https://ai.gateway.lovable.dev', apiKey, model: attempt.model };
   const start = await loadInspirationImage(scene.still_path);
-  let request: any;
   const prompt = visualMotionPrompt(scene, attempt.prompt_snapshot, scene.duration);
   await supabaseAdmin.from('scene_attempts').update({ prompt_snapshot: prompt }).eq('id', attempt.id);
-  if (attempt.model === 'google/gemini-omni-1.1-flash') {
-    request = { input: [{ type: 'text', text: prompt }, { type: 'image', data: start.bytesBase64Encoded, mime_type: start.mimeType }], response_format: { type: 'video', resolution: '720p', duration: `${scene.duration}s`, aspect_ratio: '9:16' } };
-  } else {
-    // Veo rejects ingredient references beside a starting-frame image. Approval mode
-    // must animate the approved frame; references are already used in that frame.
-    const endPath = (scene as any).end_still_path as string | null;
-    const end = endPath?.startsWith(`${attempt.user_id}/${attempt.project_id}/stills/`) && attempt.model !== 'google/veo-3.1-lite' ? await loadInspirationImage(endPath) : null;
-    request = { instances: [{ prompt, image: start, ...(end ? { lastFrame: end } : {}) }], parameters: { durationSeconds: scene.duration, resolution: '720p', sampleCount: 1, generateAudio: true, negativePrompt: 'unintended morphing, interpenetration, teleportation, unintended cuts' } };
-  }
+  // The approved start still is the first frame; an approved end still is the last frame on every model that accepts one.
+  const endPath = (scene as any).end_still_path as string | null;
+  const end = endPath?.startsWith(`${attempt.user_id}/${attempt.project_id}/stills/`) && supportsEndFrame(attempt.model) ? await loadInspirationImage(endPath) : null;
+  const seconds = attempt.seconds || clipSeconds(attempt.model, scene.duration, Boolean(end));
+  const body = (model: VideoModelId, s: number) => buildVideoRequest(model, { prompt, start, end, seconds: s, resolution: clipResolution(model, attempt.resolution, s), audio: attempt.generate_audio === true });
   let job;
-  try { job = await createVideo(config, request); }
+  try {
+    try { job = await createVideo(config, body(attempt.model, seconds)); }
+    catch (e) {
+      // A request Omni rejects outright never ran, so the same paid attempt may go to the fallback when it renders the same length.
+      const sameLength = clipSeconds(FALLBACK_VIDEO_MODEL, seconds, Boolean(end)) === seconds;
+      if (attempt.model !== OMNI || ![400, 422].includes((e as any).status) || !sameLength) throw e;
+      await supabaseAdmin.from('scene_attempts').update({ model: FALLBACK_VIDEO_MODEL }).eq('id', attempt.id);
+      job = await createVideo({ ...config, model: FALLBACK_VIDEO_MODEL }, body(FALLBACK_VIDEO_MODEL, seconds));
+    }
+  }
   catch (e) {
     if (!(e as any).status) {
       await supabaseAdmin.from('scene_attempts').update({ status: 'submission_unknown', failure_reason: 'Submission response was lost. Do not retry until reconciled.', lease_until: null }).eq('id', attempt.id);

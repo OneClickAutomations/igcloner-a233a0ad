@@ -109,7 +109,7 @@ export function reviewAttentionDrivers(dna: unknown) {
   const video = report.data.verifiedVideo;
   const shot = video?.shots[0];
   if (!shot) return null;
-  const appearance = shot.lookBriefs?.map((look) => Object.entries(look).filter(([key, value]) => typeof value === 'string' && value && !/face|identity|confidence|evidence|id$/i.test(key)).map(([key, value]) => `${key.replace(/([A-Z])/g, ' $1')}: ${value}`).join(' · ')).filter(Boolean).join('; ');
+  const appearance = shot.lookBriefs?.map((look) => Object.entries(look).filter(([key, value]) => typeof value === 'string' && value && !/identity|confidence|evidence|id$/i.test(key)).map(([key, value]) => `${key.replace(/([A-Z])/g, ' $1')}: ${value}`).join(' · ')).filter(Boolean).join('; ');
   const action = shot.action || shot.onScreen || shot.subjects?.map(s => s.action).join('; ') || 'Action not captured.';
   return {
     primaryDriver: 'unclear' as const, legacy: true,

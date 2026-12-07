@@ -1,30 +1,36 @@
 import { createServerFn } from "@tanstack/react-start";
-import { STUDIO_PRICING, videoCreditsForWorkspace } from './studio-pricing';
+import { OMNI, SEEDANCE, VEO_FAST, VEO_LITE, buildVideoRequest, planClip, type VideoResolution } from "./video-models";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
- * Reel video generation runs on the Lovable AI gateway (Veo 3.1) and is paid
- * from video credits at the approved per-second rates. The old fal.ai path is gone.
- * Legacy picker ids map onto gateway models: veo3/veo3-fast -> Fast, kling-2.1 -> Lite.
+ * Reel video generation runs on the Lovable AI gateway and is paid from video credits.
+ * Routing, limits, prices and request bodies come from video-models.ts; no outside video provider is used.
+ * Legacy picker ids from saved drafts still resolve.
  */
 const GATEWAY = "https://ai.gateway.lovable.dev";
-const MODEL_MAP = { "veo3-fast": "google/veo-3.1-fast", veo3: "google/veo-3.1-fast", "kling-2.1": "google/veo-3.1-lite" } as const;
+const MODEL_MAP = { auto: "auto", omni: OMNI, seedance: SEEDANCE, "veo-fast": VEO_FAST, "veo-lite": VEO_LITE, "veo3-fast": VEO_FAST, veo3: VEO_FAST, "kling-2.1": VEO_LITE } as const;
+export type ReelVideoModel = keyof typeof MODEL_MAP;
 const KIND = "reel_clip";
 
-export function gatewaySeconds(d: number) { return d <= 4 ? 4 : d <= 6 ? 6 : 8; }
-export function reelClipCredits(model: keyof typeof MODEL_MAP, duration: number) {
-  const rate = STUDIO_PRICING.rates[MODEL_MAP[model]];
-  return videoCreditsForWorkspace(rate * gatewaySeconds(duration));
+/** A reference picture comes from a real post, so it is treated as a real person and never sent to Seedance. */
+export function reelClipPlan(model: ReelVideoModel, duration: number, opts: { hasImage?: boolean; hasEndImage?: boolean; resolution?: VideoResolution } = {}) {
+  return planClip({ seconds: duration, requested: MODEL_MAP[model], realPerson: Boolean(opts.hasImage), hasEndFrame: Boolean(opts.hasImage && opts.hasEndImage), resolution: opts.resolution });
+}
+export function reelClipCredits(model: ReelVideoModel, duration: number, opts: { hasImage?: boolean; hasEndImage?: boolean; resolution?: VideoResolution } = {}) {
+  return reelClipPlan(model, duration, opts).videoCredits;
 }
 
 const SubmitInput = z.object({
   prompt: z.string().min(10).max(8000),
-  model: z.enum(["veo3-fast", "veo3", "kling-2.1"]).default("veo3-fast"),
+  model: z.enum(["auto", "omni", "seedance", "veo-fast", "veo-lite", "veo3-fast", "veo3", "kling-2.1"]).default("auto"),
   aspect_ratio: z.enum(["16:9", "9:16", "1:1"]).default("9:16"),
-  duration: z.union([z.literal(5), z.literal(8), z.literal(10)]).default(8),
-  generate_audio: z.boolean().default(true),
+  duration: z.number().int().min(3).max(30).default(8),
+  resolution: z.enum(["720p", "1080p"]).default("720p"),
+  generate_audio: z.boolean().default(false),
   image_url: z.string().url().optional(),
+  end_image_url: z.string().url().optional(),
+  confirmedCredits: z.number().int().nonnegative().optional(),
 });
 
 async function imageInput(url: string) {
@@ -43,7 +49,11 @@ export const submitVideoJob = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const key = process.env.LOVABLE_API_KEY;
     if (!key) throw new Error("AI connection is not configured.");
-    const model = MODEL_MAP[data.model], seconds = gatewaySeconds(data.duration), credits = reelClipCredits(data.model, data.duration);
+    const image = data.image_url ? await imageInput(data.image_url) : null;
+    const end = image && data.end_image_url ? await imageInput(data.end_image_url) : null;
+    const plan = reelClipPlan(data.model, data.duration, { hasImage: Boolean(image), hasEndImage: Boolean(end), resolution: data.resolution });
+    const { model, seconds, videoCredits: credits } = plan;
+    if (data.confirmedCredits !== undefined && data.confirmedCredits !== credits) throw new Error(`The price changed to ${credits} video credits. Nothing was charged; press Generate again to confirm.`);
     const attemptId = crypto.randomUUID();
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     const { data: debit, error } = await db.rpc("debit_video_credits", { p_user: context.userId, p_amount: credits, p_kind: KIND, p_entity: attemptId, p_attempt: attemptId });
@@ -51,11 +61,10 @@ export const submitVideoJob = createServerFn({ method: "POST" })
     if (!(debit as any)?.ok) throw new Error(`You need ${credits} video credits for this ${seconds}-second clip (you have ${(debit as any)?.balance ?? 0}). Nothing was charged.`);
     const refund = () => db.rpc("refund_video_credits", { p_user: context.userId, p_kind: KIND, p_entity: attemptId, p_attempt: attemptId });
     try {
-      const image = data.image_url ? await imageInput(data.image_url) : null;
       const res = await fetch(`${GATEWAY}/v1/videos`, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Lovable-AIG-SDK": "fetch" },
-        body: JSON.stringify({ model, instances: [{ prompt: data.prompt, ...(image ? { image } : {}) }], parameters: { durationSeconds: seconds, resolution: "720p", sampleCount: 1, generateAudio: data.generate_audio, aspectRatio: data.aspect_ratio === "1:1" ? "9:16" : data.aspect_ratio } }),
+        body: JSON.stringify({ model, ...buildVideoRequest(model, { prompt: data.prompt, start: image, end, seconds, resolution: plan.resolution, audio: data.generate_audio, aspectRatio: data.aspect_ratio === "16:9" ? "16:9" : "9:16" }) }),
       });
       const j: any = await res.json().catch(() => null);
       if (!res.ok || !j?.id) throw new Error(`Video provider error (${res.status}): ${String(j?.message ?? j?.error?.message ?? "").slice(0, 300)}`);

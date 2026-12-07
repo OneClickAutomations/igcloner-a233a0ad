@@ -15,7 +15,7 @@ import { CREDIT_BALANCE_KEY } from '@/lib/credits';
 import { startJob, finishJob } from '@/lib/generation-jobs';
 import { supabase } from '@/integrations/supabase/client';
 
-const labels = { skinTone: 'Skin shade', pigmentation: 'Visible pigmentation', hair: 'Hair', build: 'Build', outfit: 'Outfit', accessories: 'Accessories', openingPose: 'Opening pose', environment: 'Environment type' };
+const labels = { ethnicity: 'Apparent ethnicity', ageRange: 'Age range', facialFeatures: 'Facial features', makeup: 'Makeup', skinTone: 'Skin shade', pigmentation: 'Visible pigmentation', hair: 'Hair', build: 'Build', outfit: 'Outfit', accessories: 'Accessories', openingPose: 'Opening pose', environment: 'Environment type' };
 const views = ['character_face','character_body','character_back'] as const;
 export function CharacterStep({ projectId, hasOwnReferences, instructions, savedBrief, onBrief, onApproved }: { projectId: string; hasOwnReferences: boolean; instructions: string; savedBrief?: LookBrief; onBrief: (brief: LookBrief) => void; onApproved: (ids: string[]) => void }) {
   const load = useServerFn(getCharacterSheet), approve = useServerFn(approveCharacterSheet), qc = useQueryClient();

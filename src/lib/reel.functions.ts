@@ -430,7 +430,7 @@ export const generateReel = createServerFn({ method: "POST" })
     const visionImage = scraped ? await fetchVisionImage(scraped) : null;
     const sourceBlock = buildSourceContextBlock(scraped ?? {}, dna, !!visionImage);
 
-    // The source image URL we hand to fal as the first-frame anchor.
+    // The source image URL we hand to the video model as the first-frame anchor.
     // Priority: explicit user upload → scraped post thumbnail/displayUrl.
     const sourceImageUrl: string | null =
       (prefs as any).referenceImageUrl ||
@@ -616,7 +616,7 @@ Return ONLY this JSON:
       : masterPrompt;
 
     // Inject the image-anchor block into every per-scene/per-prompt prompt so
-    // the model running fal sees it regardless of which prompt the user fires.
+    // the video model sees it regardless of which prompt the user fires.
     const anchoredVeoPrompts = veoPrompts && sourceImageUrl
       ? {
           ...veoPrompts,

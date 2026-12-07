@@ -225,6 +225,13 @@
       "when": 1795248991447,
       "tag": "0031_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796626049750,
+      "tag": "0032_video_model_routing",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { STUDIO_PRICING, videoCreditsForWorkspace } from './studio-pricing';
+import { clipVideoCredits, type VideoModelChoice, type VideoResolution } from './video-models';
 
 export const RemakeApproach = z.object({ id: z.string(), name: z.string(), summary: z.string(), brief: z.string(), script: z.string(), sourceDetail: z.string() });
 export const RemakeSuggestions = z.object({ approaches: z.array(RemakeApproach).length(5) });
@@ -27,8 +27,9 @@ export function durationScenes(seconds: number): (4 | 6 | 8)[] {
   while (remaining > 8) { const n = remaining === 10 ? 6 : 8; out.push(n); remaining -= n; }
   out.push(remaining as 4 | 6 | 8); return out;
 }
-export function remakeClipCredits(seconds: number, model: 'google/veo-3.1-fast' | 'google/veo-3.1-lite') {
-  return durationScenes(seconds).reduce((total, duration) => total + videoCreditsForWorkspace(duration * STUDIO_PRICING.rates[model]), 0);
+/** Clip cost for a planned remake: each scene is routed and priced per model, resolution and seconds. */
+export function remakeClipCredits(seconds: number, model: VideoModelChoice = 'auto', opts: { realPerson?: boolean; resolution?: VideoResolution } = {}) {
+  return durationScenes(seconds).reduce((total, duration) => total + clipVideoCredits({ seconds: duration, requested: model, realPerson: opts.realPerson, resolution: opts.resolution }), 0);
 }
 export type RemakeFormat = 'quick' | 'storyboard';
 /** Source reels of 10s or less default to a single-take Quick Reel; longer or unknown default to a storyboard. */

@@ -1567,6 +1567,7 @@ export type Database = {
           failure_reason: string | null
           frame: string
           gateway_job_id: string | null
+          generate_audio: boolean
           id: string
           lease_until: string | null
           model: string
@@ -1578,6 +1579,7 @@ export type Database = {
           reference_ids: string[]
           refunded_at: string | null
           request_key: string
+          resolution: string
           result_url: string | null
           scene_id: string
           scene_revision: number
@@ -1597,6 +1599,7 @@ export type Database = {
           failure_reason?: string | null
           frame?: string
           gateway_job_id?: string | null
+          generate_audio?: boolean
           id?: string
           lease_until?: string | null
           model: string
@@ -1608,6 +1611,7 @@ export type Database = {
           reference_ids?: string[]
           refunded_at?: string | null
           request_key: string
+          resolution?: string
           result_url?: string | null
           scene_id: string
           scene_revision: number
@@ -1626,6 +1630,7 @@ export type Database = {
           failure_reason?: string | null
           frame?: string
           gateway_job_id?: string | null
+          generate_audio?: boolean
           id?: string
           lease_until?: string | null
           model?: string
@@ -1637,6 +1642,7 @@ export type Database = {
           reference_ids?: string[]
           refunded_at?: string | null
           request_key?: string
+          resolution?: string
           result_url?: string | null
           scene_id?: string
           scene_revision?: number

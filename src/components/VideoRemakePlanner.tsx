@@ -40,7 +40,7 @@ export function VideoRemakePlanner({ analysis, projectId, value = {}, onChange, 
   const format = (value.format as RemakeFormat | undefined) ?? defaultRemakeFormat(srcSeconds);
   const quick = format === 'quick';
   const seconds = quick ? QUICK_REEL_SECONDS : Number(value.duration ?? 20);
-  const model = (value.model === 'google/veo-3.1-lite' ? 'google/veo-3.1-lite' : 'google/veo-3.1-fast');
+  const model = (value.videoModel === 'google/veo-3.1-lite' ? 'google/veo-3.1-lite' : 'auto') as 'auto' | 'google/veo-3.1-lite';
   const background = String(value.background ?? audio.background);
   const speech = (value.speechMode as 'voiceover'|'silent') ?? audio.speechMode;
   const script = String(value.script ?? active?.script ?? starting);

@@ -5,12 +5,12 @@ export type MotionPromptInput = {
   camera: string;
   speed: string;
   audio: string;
-  durationSeconds: 4 | 6 | 8;
+  durationSeconds: number;
   referenceScene?: string;
 };
 
 export const VIDEO_MOTION_CANDIDATE = {
-  model: 'google/veo-3.1-fast',
+  model: 'google/gemini-omni-1.1-flash',
   durationSeconds: 8,
   resolution: '720p',
   productionApproved: false,

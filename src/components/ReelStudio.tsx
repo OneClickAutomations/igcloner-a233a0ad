@@ -62,7 +62,7 @@ import {
   type ReelDoc,
   type VisualDirection,
 } from "@/lib/reel.functions";
-import { submitVideoJob, pollVideoJob, reelClipCredits } from "@/lib/video.functions";
+import { submitVideoJob, pollVideoJob, reelClipPlan, type ReelVideoModel } from "@/lib/video.functions";
 import { ReelStylePresets } from "@/components/ReelStylePresets";
 import { AudioEngine } from "@/components/AudioEngine";
 import type { AudioPlan, AudioMixProfile, ReelStylePreset } from "@/lib/audio-types";
@@ -141,9 +141,9 @@ export function ReelStudio({ embeddedProjectId, wizardStage, speechMode }: { emb
   const [audioPlan, setAudioPlan] = useState<AudioPlan | undefined>(undefined);
   const [mixProfile, setMixProfile] = useState<AudioMixProfile>(DEFAULT_MIX);
 
-  const [videoModel, setVideoModel] = useState<"veo3-fast" | "veo3" | "kling-2.1">("veo3-fast");
-  const [videoDuration, setVideoDuration] = useState<5 | 8 | 10>(8);
-  const [videoAudio, setVideoAudio] = useState(true);
+  const [videoModel, setVideoModel] = useState<ReelVideoModel>("auto");
+  const [videoDuration, setVideoDuration] = useState<number>(8);
+  const [videoAudio, setVideoAudio] = useState(false);
   const [videoStatus, setVideoStatus] = useState<
     "idle" | "IN_QUEUE" | "IN_PROGRESS" | "COMPLETED" | "FAILED"
   >("idle");
@@ -336,7 +336,7 @@ export function ReelStudio({ embeddedProjectId, wizardStage, speechMode }: { emb
     setQueuePos(null);
     try {
       await gen.run({ slot: "video", title: "Your video clip", stage: "Sending your scene to the animator…", expectedSeconds: 90, doneLabel: "Your video is ready — saved to your content library", paid: true, long: true, resultSelector: "#reel-video" }, async (ctx) => {
-      const speaks=(speechMode??project.data?.user_preferences?.speechMode??'voiceover')!=='silent';
+      const speaks=videoAudio&&(speechMode??project.data?.user_preferences?.speechMode??'voiceover')!=='silent';
       const lines=doc?.scenes?.map(s=>s.voiceover).filter(Boolean).join(' ') || doc?.hook?.text || angle;
       const spoken=lines?.split(/\s+/).slice(0,Math.floor(videoDuration*2.5)).join(' ');
       const full = `${prompt}${neg?`\n\nNegative prompt: ${neg}`:''}\nAUDIO: ${speaks?`Generate audible, clear natural voiceover saying exactly: "${spoken}". Speech begins immediately. Do not output a silent or music-only clip.`:'No speech or dialogue. Music and ambient sound only.'}`;
@@ -349,7 +349,7 @@ export function ReelStudio({ embeddedProjectId, wizardStage, speechMode }: { emb
       const { attemptId, requestId, modelSlug, statusUrl, responseUrl }: any = await submitVideoFn({
         data: {
           prompt: full, model: videoModel, aspect_ratio: format,
-          duration: videoDuration, generate_audio: speaks || videoAudio,
+          duration: videoDuration, generate_audio: videoAudio,
           ...(imageUrl ? { image_url: imageUrl } : {}),
         },
       });
@@ -989,10 +989,18 @@ function VideoStep({
       </div>
     );
   }
+  const hasImage = Boolean(useSourceImage && sourceThumb);
+  const option = (id: ReelVideoModel, name: string, note: string, icon: typeof Zap) => {
+    const plan = reelClipPlan(id, videoDuration, { hasImage });
+    return { id, name, icon, time: "~1–3 min", note: `${note}${plan.shortened ? ` · makes ${plan.seconds}s` : ""}`, price: `${plan.videoCredits} video credits${plan.provisional ? " (provisional)" : ""}` };
+  };
   const models = [
-    { id: "veo3-fast", name: "Veo 3.1 Fast", price: `${reelClipCredits("veo3-fast", videoDuration)} video credits`, note: "Recommended", icon: Zap, time: "~60s" },
-    { id: "kling-2.1", name: "Veo 3.1 Lite", price: `${reelClipCredits("kling-2.1", videoDuration)} video credits`, note: "Cheaper draft, less motion", icon: Sparkle, time: "~60s" },
-  ] as const;
+    option("auto", "Best match", "Recommended", Zap),
+    option("omni", "Gemini Omni Flash", "Real people, up to 10s", Sparkle),
+    option("seedance", "Seedance 2.5", hasImage ? "No real people: uses Omni with your picture" : "Long single take, up to 30s", Sparkle),
+    option("veo-fast", "Veo 3.1 Fast", "Fallback, up to 8s", Sparkle),
+    option("veo-lite", "Veo 3.1 Lite", "Cheaper draft, less motion", Sparkle),
+  ];
   return (
     <div className="space-y-5">
       <div>
@@ -1060,6 +1068,9 @@ function VideoStep({
               <SelectItem value="5">5s</SelectItem>
               <SelectItem value="8">8s</SelectItem>
               <SelectItem value="10">10s</SelectItem>
+              <SelectItem value="15">15s · long single take</SelectItem>
+              <SelectItem value="20">20s · long single take</SelectItem>
+              <SelectItem value="30">30s · long single take</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -1076,12 +1087,10 @@ function VideoStep({
         </div>
       </div>
 
-      {videoModel !== "kling-2.1" && (
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input type="checkbox" checked={videoAudio} onChange={(e) => setVideoAudio(e.target.checked)} />
-          Generate native audio
-        </label>
-      )}
+      <label className="flex items-center gap-2 text-sm text-muted-foreground">
+        <input type="checkbox" checked={videoAudio} onChange={(e) => setVideoAudio(e.target.checked)} />
+        Add AI sound and voice (clips are silent by default)
+      </label>
 
       <div className="border-t border-border pt-4">
         <Label className="text-xs">Refine master prompt</Label>

@@ -6,7 +6,7 @@ export type KeyframeRef = { shot: number; pos: KeyframePos; time: number; path: 
 const field = z.string().max(200).catch('unclear');
 /** Ordered skin-depth scale; index distance is the "band" drift used by the look check. */
 export const SKIN_BANDS = ['very light', 'light', 'light-medium', 'medium', 'medium-deep', 'deep', 'very deep'] as const;
-export const Appearance = z.object({ skinTone: field, undertone: field.default('unclear'), build: field, hair: field, outfit: field, coveredOutfit: field.default('unclear'), accessories: field, footwear: field, vibe: field });
+export const Appearance = z.object({ ethnicity: field.default('unclear'), ageRange: field.default('unclear'), facialFeatures: field.default('unclear'), makeup: field.default('unclear'), skinTone: field, undertone: field.default('unclear'), build: field, hair: field, outfit: field, coveredOutfit: field.default('unclear'), accessories: field, footwear: field, vibe: field });
 export type Appearance = z.infer<typeof Appearance>;
 /** Band index for free text such as "deep brown" or "medium-deep"; -1 when unknown. Longest match wins. */
 export function skinBand(text?: string): number {
@@ -36,7 +36,7 @@ export function consensusAppearance(reads: Partial<Appearance>[]): Appearance {
     const score = (v: string) => vals.reduce((n, o) => n + [...words(v)].filter(w => words(o).has(w)).length, 0);
     return [...vals].sort((a, b) => score(b) - score(a))[0];
   };
-  return Appearance.parse({ skinTone: band >= 0 ? `${SKIN_BANDS[band]} brown` .replace(/^(very light|light) brown$/, '$1') : pick('skinTone'), undertone: mode(ok.map(r => useful(r.undertone)?.toLowerCase()).filter(Boolean) as string[]) ?? 'unclear', build: pick('build'), hair: pick('hair'), outfit: pick('outfit'), coveredOutfit: (() => { const o = pick('outfit'); return useful(ok.find(r => useful(r.outfit) === o)?.coveredOutfit) || 'unclear'; })(), accessories: pick('accessories'), footwear: pick('footwear'), vibe: pick('vibe') });
+  return Appearance.parse({ ethnicity: pick('ethnicity'), ageRange: pick('ageRange'), facialFeatures: pick('facialFeatures'), makeup: pick('makeup'), skinTone: band >= 0 ? `${SKIN_BANDS[band]} brown` .replace(/^(very light|light) brown$/, '$1') : pick('skinTone'), undertone: mode(ok.map(r => useful(r.undertone)?.toLowerCase()).filter(Boolean) as string[]) ?? 'unclear', build: pick('build'), hair: pick('hair'), outfit: pick('outfit'), coveredOutfit: (() => { const o = pick('outfit'); return useful(ok.find(r => useful(r.outfit) === o)?.coveredOutfit) || 'unclear'; })(), accessories: pick('accessories'), footwear: pick('footwear'), vibe: pick('vibe') });
 }
 /** Leading, explicit skin and build lock for image prompts. */
 export function lookLock(a?: Partial<Appearance> | null): string {
@@ -57,7 +57,7 @@ export function keyframePlan(shots: any[]): { shot: number; pos: KeyframePos; ti
 /** Editable "Person" text built from style fields only. */
 export function personFromAppearance(a?: Partial<Appearance> | null): string {
   if (!a) return '';
-  return [useful(a.skinTone) && `${useful(a.skinTone)} skin${useful(a.undertone) ? ` (${useful(a.undertone)} undertone)` : ''}`, useful(a.build) && `${useful(a.build)} build`, useful(a.hair) && `hair: ${useful(a.hair)}`, useful(a.accessories) && useful(a.accessories), useful(a.footwear) && useful(a.footwear), useful(a.vibe) && `${useful(a.vibe)} energy`].filter(Boolean).join(', ');
+  return [useful(a.ethnicity), useful(a.ageRange) && `age ${useful(a.ageRange)}`, useful(a.facialFeatures) && `face: ${useful(a.facialFeatures)}`, useful(a.makeup) && `makeup: ${useful(a.makeup)}`, useful(a.skinTone) && `${useful(a.skinTone)} skin${useful(a.undertone) ? ` (${useful(a.undertone)} undertone)` : ''}`, useful(a.build) && `${useful(a.build)} build`, useful(a.hair) && `hair: ${useful(a.hair)}`, useful(a.accessories) && useful(a.accessories), useful(a.footwear) && useful(a.footwear), useful(a.vibe) && `${useful(a.vibe)} energy`].filter(Boolean).join(', ');
 }
 export function outfitFromAppearance(a?: Partial<Appearance> | null): string { return useful(a?.outfit); }
 /** Closest more-covered version of the source outfit in the same colour, for one provider-refusal retry. */

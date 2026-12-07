@@ -5,7 +5,11 @@ import { sourceLookBrief, writtenLook, LookBrief } from './look-brief';
 import { sourceShots } from './remix-directions';
 import { keyframePlan, Appearance, consensusAppearance, skinBand, SKIN_BANDS, type KeyframeRef } from './keyframes';
 
-const STYLE_PROMPT = `Describe the visual STYLE of the main person in this video frame so a casting team can cast a DIFFERENT, original person with the same look. Be precise:
+const STYLE_PROMPT = `Describe the visual STYLE of the main person in this video frame so a remake can match the same look. Be precise:
+- ethnicity: apparent ethnicity as it looks on screen.
+- ageRange: apparent age range (e.g. "late 20s to mid 30s").
+- facialFeatures: face shape, eyes, brows, nose, lips, jaw, facial hair.
+- makeup: what is visible, or "none visible".
 - skinTone: exactly one of ${SKIN_BANDS.map(b => `"${b}"`).join(', ')}. Judge the skin itself under the lighting; do not drift lighter. Dark-brown skin is "deep" or "very deep".
 - undertone: "warm", "cool" or "neutral".
 - build: concrete physique words (e.g. "muscular, curvy, broad hips, defined arms, thick thighs").
@@ -13,7 +17,7 @@ const STYLE_PROMPT = `Describe the visual STYLE of the main person in this video
 - outfit: garment types, exact colours, cut and coverage (e.g. "white ribbed two-piece: cropped sleeveless top and high-waist short shorts, midriff exposed").
 - coveredOutfit: the closest MORE-COVERED version in the SAME colours (e.g. "white sports bra under a white fitted crop tee and white mid-thigh bike shorts").
 - accessories (e.g. "clear-frame glasses"), footwear ("barefoot" if so), vibe (overall energy).
-NEVER include names, identity guesses, facial features or face shape, age guesses, or distinctive personal marks (birthmarks, scars, tattoos, skin-condition patterns, unique piercings). Write "unclear" when not visible. Return JSON only: {"skinTone":"","undertone":"","build":"","hair":"","outfit":"","coveredOutfit":"","accessories":"","footwear":"","vibe":""}`;
+NEVER include names, handles or guesses about who the person is. Write "unclear" when not visible. Return JSON only: {"ethnicity":"","ageRange":"","facialFeatures":"","makeup":"","skinTone":"","undertone":"","build":"","hair":"","outfit":"","coveredOutfit":"","accessories":"","footwear":"","vibe":""}`;
 
 const LookCheck = z.object({ skinTone: z.string().catch('unclear'), undertone: z.string().catch('unclear'), buildMatches: z.boolean().catch(true), buildNote: z.string().catch(''), hairMatches: z.boolean().catch(true), hairNote: z.string().catch(''), outfitColourMatches: z.boolean().catch(true), outfitNote: z.string().catch(''), poseMatches: z.boolean().catch(true), poseNote: z.string().catch(''), environmentMatches: z.boolean().catch(true), environmentNote: z.string().catch(''), pigmentationMatches: z.boolean().catch(true), pigmentationNote: z.string().catch('') });
 
@@ -50,7 +54,7 @@ export const checkStillLook = createServerFn({ method: 'POST' }).middleware([req
     if (!im) throw new Error('Still file missing.');
     const { toBase64, VIDEO_OBSERVATION_MODEL } = await import('./analysis-ai.server');
     const { data: last } = await supabaseAdmin.from('scene_attempts').select('outfit_fallback').eq('scene_id', s.id).eq('operation', 'still').eq('status', 'completed').order('created_at', { ascending: false }).limit(1).maybeSingle();
-    const prompt = `Compare this GENERATED still ONLY with the WRITTEN look brief: ${writtenLook(brief)}. Owner styling overrides: ${sheet?.instructions ?? input.ownerInstructions ?? ''}; person ${input.remakePerson ?? ''}; outfit ${input.remakeOutfit ?? ''}. Do not compare with any source image. Judge skin shade, visible pigmentation, build, hair, outfit colour/cut, opening pose and environment TYPE. No face descriptions or demographic inference. Ignore minor variations; flag only clear mismatches. Report skinTone using ${SKIN_BANDS.join(', ')}. JSON only: {"skinTone":"","undertone":"","buildMatches":true,"buildNote":"","hairMatches":true,"hairNote":"","outfitColourMatches":true,"outfitNote":"","poseMatches":true,"poseNote":"","environmentMatches":true,"environmentNote":"","pigmentationMatches":true,"pigmentationNote":""}`;
+    const prompt = `Compare this GENERATED still ONLY with the WRITTEN look brief: ${writtenLook(brief)}. Owner styling overrides: ${sheet?.instructions ?? input.ownerInstructions ?? ''}; person ${input.remakePerson ?? ''}; outfit ${input.remakeOutfit ?? ''}. Do not compare with any source image. Judge skin shade, visible pigmentation, build, hair, outfit colour/cut, opening pose and environment TYPE. Never name or identify anyone. Ignore minor variations; flag only clear mismatches. Report skinTone using ${SKIN_BANDS.join(', ')}. JSON only: {"skinTone":"","undertone":"","buildMatches":true,"buildNote":"","hairMatches":true,"hairNote":"","outfitColourMatches":true,"outfitNote":"","poseMatches":true,"poseNote":"","environmentMatches":true,"environmentNote":"","pigmentationMatches":true,"pigmentationNote":""}`;
     const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'X-Lovable-AIG-SDK': 'fetch' },
       body: JSON.stringify({ model: VIDEO_OBSERVATION_MODEL, messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${im.type || 'image/png'};base64,${toBase64(new Uint8Array(await im.arrayBuffer()))}` } }] }] }) });
     const body = await res.json().catch(() => null) as any;

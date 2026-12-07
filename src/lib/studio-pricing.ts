@@ -28,8 +28,19 @@ export const STUDIO_PRICING = {
       { id: 'bulk', name: 'Bulk', credits: 400, usd: 109 },
     ],
   },
-  /** Omni is input-dependent and unmeasured: PROVISIONAL rate equal to Fast, recorded as provisional. */
-  rates: { 'google/veo-3.1-fast':0.4, 'google/veo-3.1-lite':0.2, 'google/gemini-omni-1.1-flash':0.4 },
+  /**
+   * Workspace credits per second, per model and resolution, from the Lovable AI gateway model list (2026-12-07).
+   * Veo and Seedance are published per-second prices. Omni is billed per token, so its 720p rate comes from one
+   * measured 4s sample (1.629 credits) and its 1080p rate is scaled by pixel count: both stay PROVISIONAL.
+   */
+  videoRates: {
+    'google/gemini-omni-1.1-flash': { '720p': 0.41, '1080p': 0.92 },
+    'bytedance/seedance-2.5': { '720p': 0.9248 },
+    'google/veo-3.1-fast': { '720p': 0.4, '1080p': 0.48 },
+    'google/veo-3.1-lite': { '720p': 0.2, '1080p': 0.32 },
+  },
+  /** 720p rates, kept for existing callers. */
+  rates: { 'google/veo-3.1-fast':0.4, 'google/veo-3.1-lite':0.2, 'google/gemini-omni-1.1-flash':0.41, 'bytedance/seedance-2.5':0.9248 },
   provisional: ['google/gemini-omni-1.1-flash','stillWorkspaceCredits'] as readonly string[],
   renderUsdPerMinute: 0.20,
 } as const;
@@ -62,7 +73,7 @@ export function priceWorkspace(workspaceCredits: number, ceiling: number = STUDI
 export function monthlyCreditEquivalent(credits:number,allowance:number|null,subject='This action') {
   return allowance ? `${subject} will use ${credits} of your ${allowance} monthly credits.` : `${subject} will use ${credits} customer credits.`;
 }
-export function videoCostSummary(model:'google/veo-3.1-fast'|'google/veo-3.1-lite',durations:number[],stillCost:number|null=STUDIO_PRICING.stillWorkspaceCredits) {
+export function videoCostSummary(model:keyof typeof STUDIO_PRICING.rates,durations:number[],stillCost:number|null=STUDIO_PRICING.stillWorkspaceCredits) {
   const clips=durations.map(seconds=>priceWorkspace(seconds*STUDIO_PRICING.rates[model]));
   const render=priceUsd(durations.reduce((n,s)=>n+s,0)/60*STUDIO_PRICING.renderUsdPerMinute);
   const stills=stillCost===null?null:priceWorkspace(stillCost*durations.length);

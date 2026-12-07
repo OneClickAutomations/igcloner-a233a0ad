@@ -1,13 +1,23 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { ReferenceKind, SceneInput, StudioModel, STUDIO_MODELS, buildScenePrompts, referencedActionObjects, priceFromWorkspaceCost, splitCachedObservations, missingActionObjects, type ObjectCheck } from './inspiration';
+import { ReferenceKind, SceneInput, StudioModel, sceneHasRealPerson, buildScenePrompts, referencedActionObjects, priceFromWorkspaceCost, splitCachedObservations, missingActionObjects, type ObjectCheck } from './inspiration';
 import { STUDIO_PRICING,monthlyCreditEquivalent,videoCreditsForWorkspace,videoBalanceQuote } from './studio-pricing';
 import { PLANS } from './credits';
+import { planClip, splitAtKeyMoment } from './video-models';
 import { durationScenes } from './video-remake';
 import { matchSourceVoice } from './voice-match';
 
 const Id = z.string().uuid();
+const Resolution = z.enum(['720p','1080p']).default('720p');
+/** What the shot needs from a video model: its length, whether an end frame exists, and whether it shows a real person. */
+async function shotNeeds(supabase: any, userId: string, s: any, requested: z.infer<typeof StudioModel>) {
+  const { data: project } = await supabase.from('video_inspiration_projects').select('analysis_id').eq('id', s.project_id).maybeSingle();
+  const { likenessAllowed } = await import('./clone-copy.functions');
+  const likeness = await likenessAllowed(supabase, userId, project?.analysis_id);
+  const { data: refs } = await supabase.from('reference_assets').select('id,kind,storage_path,enabled,project_id').eq('user_id', userId);
+  return { seconds: s.duration as number, hasEndFrame: Boolean(s.end_still_path), realPerson: sceneHasRealPerson(s, refs ?? [], likeness), requested };
+}
 export const getInspirationStudio = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ projectId: Id.optional() }).parse(d))
   .handler(async ({ data, context }) => {
@@ -34,10 +44,13 @@ export const getInspirationStudio = createServerFn({ method: 'POST' }).middlewar
     const plan=profile?.plan && profile.plan in PLANS ? PLANS[profile.plan as keyof typeof PLANS] : null;
     const {data:videoBalance,error:videoError}=await supabase.rpc('video_credit_balance',{p_user:userId});
     if(videoError)throw new Error('Video balance could not be loaded.');
+    const { likenessAllowed } = await import('./clone-copy.functions');
+    const exactLikeness = await likenessAllowed(supabase, userId, selected?.analysis_id);
     return {
+      exactLikeness,
       projects: projects ?? [], selected: selected ?? null, analyses: analyses ?? [],
       references: await Promise.all((references ?? []).map(async r => ({ ...r, preview: await sign(r.storage_path) }))),
-      scenes: await Promise.all((scenes ?? []).map(async s => ({ ...s, preview: await sign(s.still_path), endPreview: await sign((s as any).end_still_path ?? null) }))),
+      scenes: await Promise.all((scenes ?? []).map(async s => ({ ...s, realPerson: sceneHasRealPerson(s, references ?? [], exactLikeness), preview: await sign(s.still_path), endPreview: await sign((s as any).end_still_path ?? null) }))),
       attempts: await Promise.all((attempts ?? []).map(async a => ({ ...a, preview: await sign(a.result_url) }))),
       assemblies: await Promise.all((assemblies ?? []).map(async a => ({ ...a, preview: await sign(a.result_path) }))),
       narration: narrations?.[0] ?? null,
@@ -134,19 +147,20 @@ export const approveInspirationStill = createServerFn({ method: 'POST' }).middle
   });
 
 export const inspirationQuote = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ sceneId: Id, model: StudioModel, operation: z.enum(['still','animate']) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ sceneId: Id, model: StudioModel, operation: z.enum(['still','animate']), resolution: Resolution, audio: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: s } = await context.supabase.from('storyboard_scenes').select('duration,revision').eq('id', data.sceneId).single();
+    const { data: s } = await context.supabase.from('storyboard_scenes').select('*').eq('id', data.sceneId).single();
     if (!s) throw new Error('Scene not found.');
     const conversion = STUDIO_PRICING.workspaceCreditUsd;
-    const rate = STUDIO_MODELS.find(m => m.id === data.model)?.rate ?? null;
-    const cost = data.operation === 'still' ? STUDIO_PRICING.stillWorkspaceCredits : rate === null ? null : s.duration * rate;
+    const clip = data.operation === 'animate' ? planClip({ ...await shotNeeds(context.supabase, context.userId, s, data.model), resolution: data.resolution }) : null;
+    const rate = clip?.rate ?? null;
+    const cost = clip ? clip.workspaceCredits : STUDIO_PRICING.stillWorkspaceCredits;
     const customerCredits = cost === null ? null : data.operation==='animate' ? videoCreditsForWorkspace(cost) : priceFromWorkspaceCost(cost, conversion);
     const {data:profile}=await context.supabase.from('profiles').select('plan').eq('id',context.userId).maybeSingle();
     const plan=profile?.plan && profile.plan in PLANS ? PLANS[profile.plan as keyof typeof PLANS] : null;
     const {data:balance,error}=await context.supabase.rpc('video_credit_balance',{p_user:context.userId});if(error)throw new Error('Video balance could not be loaded.');
-    const video=data.operation==='animate'&&customerCredits!==null?videoBalanceQuote(customerCredits,balance??0,s.duration):null;
-    return { model: data.operation === 'still' ? 'openai/gpt-image-2.5-sunburst' : data.model, seconds: data.operation === 'still' ? 0 : s.duration, rate:data.operation==='still'?null:rate, totalWorkspaceCredits: cost, customerCredits, billingBalance:data.operation==='animate'?'video' as const:'plan' as const, video,
+    const video=data.operation==='animate'&&customerCredits!==null?videoBalanceQuote(customerCredits,balance??0,clip?.seconds??s.duration):null;
+    return { model: clip ? clip.model : 'openai/gpt-image-2.5-sunburst', seconds: clip ? clip.seconds : 0, rate, resolution: clip?.resolution ?? null, audio: clip ? data.audio : null, provisional: clip?.provisional ?? true, shortened: clip?.shortened ?? false, endFrame: Boolean(clip && s.end_still_path), totalWorkspaceCredits: cost, customerCredits, billingBalance:data.operation==='animate'?'video' as const:'plan' as const, video,
       planCharges:{stills:'Stills use plan credits',storyboardWriting:`AI storyboard: ${STUDIO_PRICING.storyboardPlanCredits} plan credits (manual: 0)`,analysis:'Cached import: 0 added plan credits; new analysis: existing 3-credit price'},
       usdCost:cost===null?null:cost*conversion, monthlyEquivalent:data.operation==='still'&&customerCredits!==null?monthlyCreditEquivalent(customerCredits,plan?.monthly?plan.credits:null,'This still'):null, revision: s.revision,
       available:customerCredits!==null&&(data.operation==='still'||(STUDIO_PRICING.video.approved&&Boolean(video?.sufficient))),
@@ -154,16 +168,15 @@ export const inspirationQuote = createServerFn({ method: 'POST' }).middleware([r
   });
 
 export const animateInspirationScene = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ sceneId: Id, model: StudioModel, requestKey: Id, revision: z.number().int(), confirmedCredits: z.number().int().nonnegative() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ sceneId: Id, model: StudioModel, requestKey: Id, revision: z.number().int(), confirmedCredits: z.number().int().nonnegative(), resolution: Resolution, audio: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: s } = await context.supabase.from('storyboard_scenes').select('*').eq('id', data.sceneId).single();
     if (!s) throw new Error('Scene not found.');
     const { assertAnimationReady } = await import('./inspiration');
     assertAnimationReady({ ...s, action_objects: s.action_objects as any, object_checks: s.object_checks as unknown as ObjectCheck[] });
     if (data.revision !== s.revision) throw new Error('The scene changed. Review a new quote.');
-    const rate = STUDIO_MODELS.find(m => m.id === data.model)?.rate;
-    const price = rate == null ? null : videoCreditsForWorkspace(rate * s.duration);
-    if (price === null) throw new Error('Generation pricing not configured yet; no credits were charged.');
+    const clip = planClip({ ...await shotNeeds(context.supabase, context.userId, s, data.model), resolution: data.resolution });
+    const price = clip.videoCredits;
     if (price !== data.confirmedCredits) throw new Error('The price changed. Confirm a new quote.');
     const key = process.env['LOVABLE_API_KEY']; if (!key) throw new Error('AI connection is not configured.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -171,7 +184,7 @@ export const animateInspirationScene = createServerFn({ method: 'POST' }).middle
     let referenceQuery = context.supabase.from('reference_assets').select('id').eq('user_id', context.userId);
     referenceQuery = Array.isArray(referenceIds) ? referenceQuery.in('id', referenceIds) : referenceQuery.eq('enabled', true).or(`project_id.is.null,project_id.eq.${s.project_id}`);
     const { data: refs } = await referenceQuery;
-    const { data: claim, error } = await supabaseAdmin.rpc('claim_inspiration_attempt', { p_user: context.userId, p_scene: s.id, p_request: data.requestKey, p_operation: 'animate', p_model: data.model, p_billed: price, p_workspace: (rate ?? 0) * s.duration, p_references: (refs ?? []).map(r => r.id) });
+    const { data: claim, error } = await supabaseAdmin.rpc('claim_inspiration_attempt', { p_user: context.userId, p_scene: s.id, p_request: data.requestKey, p_operation: 'animate', p_model: clip.model, p_billed: price, p_workspace: clip.workspaceCredits, p_references: (refs ?? []).map(r => r.id) });
     if (error) throw new Error(error.message);
     const c = claim as any;
     if (c.busy) throw new Error('A scene is already generating. The queue is sequential.');
@@ -179,11 +192,11 @@ export const animateInspirationScene = createServerFn({ method: 'POST' }).middle
     const history=Array.isArray(s.review_history)?s.review_history:[];
     const last=history.at(-1) as {instruction?:string;revision?:number}|undefined;
     const promptSnapshot=`${s.motion_prompt}${last?.revision===s.revision&&last.instruction?`\nRequested change: ${last.instruction}`:''}`;
-    const {error:snapshotError}=await supabaseAdmin.from('scene_attempts').update({prompt_snapshot:promptSnapshot}).eq('id',c.attempt.id).eq('status','claimed');
+    const {error:snapshotError}=await supabaseAdmin.from('scene_attempts').update({prompt_snapshot:promptSnapshot,seconds:clip.seconds,resolution:clip.resolution,generate_audio:data.audio}).eq('id',c.attempt.id).eq('status','claimed');
     if(snapshotError){await supabaseAdmin.rpc('fail_inspiration_attempt',{p_attempt:c.attempt.id,p_reason:'Shot instructions could not be saved.'});throw new Error('Shot instructions could not be saved. Credits refunded.');}
     try {
       const { submitApprovedAttempt } = await import('./inspiration.server');
-      await submitApprovedAttempt({...c.attempt,prompt_snapshot:promptSnapshot}, key);
+      await submitApprovedAttempt({...c.attempt,prompt_snapshot:promptSnapshot,seconds:clip.seconds,resolution:clip.resolution,generate_audio:data.audio}, key);
     } catch (e) {
       const status = (e as any).status;
       if ([402,403,404].includes(status)) await supabaseAdmin.from('video_inspiration_projects').update({ pause_reason: (e as Error).message }).eq('id', s.project_id);
@@ -192,6 +205,27 @@ export const animateInspirationScene = createServerFn({ method: 'POST' }).middle
       throw e;
     }
     return { attemptId: c.attempt.id };
+  });
+
+/** Free: turns one shot into two back-to-back clips (start→key moment, key moment→end) that the final video joins. */
+export const splitInspirationScene = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ sceneId: Id }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: s } = await context.supabase.from('storyboard_scenes').select('*').eq('id', data.sceneId).single();
+    if (!s) throw new Error('Scene not found.');
+    const halves = splitAtKeyMoment(s.duration);
+    if (!halves) throw new Error('This shot is too short to split. Make it at least 6 seconds first.');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { data: later } = await supabaseAdmin.from('storyboard_scenes').select('id,scene_order').eq('project_id', s.project_id).eq('user_id', context.userId).gt('scene_order', s.scene_order).order('scene_order', { ascending: false });
+    for (const l of later ?? []) { const { error } = await supabaseAdmin.from('storyboard_scenes').update({ scene_order: l.scene_order + 1 }).eq('id', l.id); if (error) throw new Error(error.message); }
+    const input = (s.scene_input ?? {}) as Record<string, any>;
+    const second = { ...input, duration: halves[1], action: `Continue from the key moment and finish: ${input.action ?? ''}`.slice(0, 800), startsFromPreviousEnd: true };
+    const { error: insertError } = await supabaseAdmin.from('storyboard_scenes').insert({ project_id: s.project_id, user_id: context.userId, scene_order: s.scene_order + 1, duration: halves[1], still_prompt: s.still_prompt, motion_prompt: `Continue from the key moment to the end. ${s.motion_prompt}`, action_objects: s.action_objects, scene_input: second, object_checks: [], end_still_path: (s as any).end_still_path ?? null });
+    if (insertError) throw new Error(insertError.message);
+    const first = { ...input, duration: halves[0], endState: `The key moment in the middle of this action: ${input.endState ?? ''}`.slice(0, 300), keyMomentEnd: true };
+    const { error } = await supabaseAdmin.from('storyboard_scenes').update({ duration: halves[0], scene_input: first, motion_prompt: `Play only the first half, ending on the key moment. ${s.motion_prompt}`, end_still_path: null }).eq('id', s.id).eq('user_id', context.userId);
+    if (error) throw new Error(error.message);
+    return { seconds: halves };
   });
 
 export const recoverInspirationClips = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])

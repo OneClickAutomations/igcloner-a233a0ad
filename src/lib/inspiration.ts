@@ -1,20 +1,24 @@
 import { z } from 'zod';
 import { buildMotionPrompt } from './video-motion';
 import { STUDIO_PRICING } from './studio-pricing';
+import { VIDEO_MODEL_IDS, VIDEO_MODEL_OPTIONS } from './video-models';
 import { safeLookText } from './look-brief';
 
 export const ReferenceKind = z.enum(['character_face', 'character_body', 'character_back', 'product', 'logo', 'setting']);
-export const StudioModel = z.enum(['google/veo-3.1-fast', 'google/veo-3.1-lite', 'google/gemini-omni-1.1-flash']);
-export const STUDIO_MODELS = [
-  { id: 'google/veo-3.1-fast', label: 'Veo 3.1 Fast', note: 'Product / action · default', rate: STUDIO_PRICING.rates['google/veo-3.1-fast'] },
-  { id: 'google/veo-3.1-lite', label: 'Veo 3.1 Lite', note: 'cheaper, less motion', rate: STUDIO_PRICING.rates['google/veo-3.1-lite'] },
-  { id: 'google/gemini-omni-1.1-flash', label: 'Gemini Omni', note: 'Fallback · provisional price', rate: STUDIO_PRICING.rates['google/gemini-omni-1.1-flash'] },
-] as const;
+export const StudioModel = z.enum(['auto', ...VIDEO_MODEL_IDS]);
+export const STUDIO_MODELS = VIDEO_MODEL_OPTIONS;
+/** A shot shows a real person when the owner recorded exact-likeness consent or it uses an uploaded photo of a person. */
+export function sceneHasRealPerson(scene: { project_id: string; scene_input?: unknown }, refs: { id: string; kind: string; storage_path: string; enabled?: boolean | null; project_id?: string | null }[], exactLikeness: boolean): boolean {
+  if (exactLikeness) return true;
+  const ids = (scene.scene_input as { referenceIds?: string[] } | null)?.referenceIds;
+  const used = Array.isArray(ids) ? refs.filter(r => ids.includes(r.id)) : refs.filter(r => r.enabled && (!r.project_id || r.project_id === scene.project_id));
+  return used.some(r => r.kind.startsWith('character_') && r.storage_path.includes('/references/'));
+}
 export const ActionObject = z.object({ name: z.string().trim().min(1).max(80), state: z.string().trim().min(1).max(160) });
 export const SceneInput = z.object({
   environment: z.string().trim().min(1).max(500), action: z.string().trim().min(1).max(800),
   endState: z.string().trim().min(1).max(300), camera: z.string().trim().min(1).max(160),
-  audio: z.string().trim().min(1).max(300), duration: z.union([z.literal(4), z.literal(6), z.literal(8)]).default(8),
+  audio: z.string().trim().min(1).max(300), duration: z.number().int().min(3).max(30).default(8),
   objects: z.array(ActionObject).min(1).max(12), voiceover: z.string().max(1000).optional(), onScreenText: z.string().max(200).optional(), stillPrompt: z.string().max(5000).optional(), motionPrompt: z.string().max(5000).optional(), referenceIds: z.array(z.string().uuid()).max(5).optional(),
 });
 export type SceneDraft = z.infer<typeof SceneInput>;

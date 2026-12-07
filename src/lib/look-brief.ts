@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { shotReviewInstruction } from './film-review';
 
 const detail = z.string().max(600).default('unclear');
-export const LookBrief = z.object({ skinTone: detail, pigmentation: detail, hair: detail, build: detail, outfit: detail, accessories: detail, openingPose: detail, environment: detail });
+export const LookBrief = z.object({ ethnicity: detail, ageRange: detail, facialFeatures: detail, makeup: detail, skinTone: detail, pigmentation: detail, hair: detail, build: detail, outfit: detail, accessories: detail, openingPose: detail, environment: detail });
 export type LookBrief = z.infer<typeof LookBrief>;
-export const LOOK_FIELDS = ['skinTone', 'pigmentation', 'hair', 'build', 'outfit', 'accessories', 'openingPose', 'environment'] as const;
+export const LOOK_FIELDS = ['ethnicity', 'ageRange', 'skinTone', 'facialFeatures', 'makeup', 'pigmentation', 'hair', 'build', 'outfit', 'accessories', 'openingPose', 'environment'] as const;
 
 /** Keeps every appearance detail (ethnicity, skin, hair, build, age, outfit). Removes only names, handles and requests for a specific person's identity. */
 export function safeLookText(text: string): string {
@@ -21,7 +21,7 @@ export function sourceLookBrief(source: any, shotIndex = 0): LookBrief {
   const shot = video?.shots?.[shotIndex];
   const brief = shot?.lookBriefs?.[0] ?? video?.lookBriefs?.[0];
   const old = ev.remakeRefs?.appearance ?? {};
-  const value = LookBrief.parse(brief ?? { skinTone: [old.skinTone, old.undertone && `${old.undertone} undertone`].filter(Boolean).join(', ') || 'unclear', pigmentation: old.pigmentation ?? 'unclear', hair: old.hair ?? 'unclear', build: old.build ?? 'unclear', outfit: old.outfit ?? 'unclear', accessories: old.accessories ?? 'unclear', openingPose: shot?.openingPose ?? 'unclear', environment: shot?.setting ?? 'unclear' });
+  const value = LookBrief.parse(brief ?? { ethnicity: old.ethnicity ?? 'unclear', ageRange: old.ageRange ?? 'unclear', facialFeatures: old.facialFeatures ?? 'unclear', makeup: old.makeup ?? 'unclear', skinTone: [old.skinTone, old.undertone && `${old.undertone} undertone`].filter(Boolean).join(', ') || 'unclear', pigmentation: old.pigmentation ?? 'unclear', hair: old.hair ?? 'unclear', build: old.build ?? 'unclear', outfit: old.outfit ?? 'unclear', accessories: old.accessories ?? 'unclear', openingPose: shot?.openingPose ?? 'unclear', environment: shot?.setting ?? 'unclear' });
   return Object.fromEntries(LOOK_FIELDS.map(k => [k, safeLookText(value[k]) || 'unclear'])) as LookBrief;
 }
 export function writtenLook(brief: LookBrief): string {
