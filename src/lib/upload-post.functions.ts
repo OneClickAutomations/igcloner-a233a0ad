@@ -143,7 +143,7 @@ export const createUploadPostProfile = createServerFn({ method: "POST" })
 const GenerateConnectInput = z
   .object({
     platforms: z.array(z.string()).optional(),
-    returnPath: z.string().regex(/^\/app\?draftId=[0-9a-f-]{36}&connected=true$/).optional(),
+    returnPath: z.string().regex(/^\/(?:app|create)\?draftId=[0-9a-f-]{36}&connected=true$/).optional(),
   })
   .optional();
 

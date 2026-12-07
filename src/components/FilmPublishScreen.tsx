@@ -27,8 +27,8 @@ export function PublishStatusCards({ results, onFix }: { results: any[]; onFix: 
   })}</div>;
 }
 
-export function FilmPublishScreen({ projectId, draftId, onSaveDraft }: {projectId:string;draftId:string;onSaveDraft:()=>void}) {
-  const search=useSearch({from:'/_authenticated/app'});
+export function FilmPublishScreen({ projectId, draftId, onSaveDraft, returnBase = '/app' }: {projectId:string;draftId:string;onSaveDraft:()=>void;returnBase?:'/app'|'/create'}) {
+  const search=useSearch({strict:false}) as {connected?:boolean};
   const load=useServerFn(getLibraryContent),save=useServerFn(saveLibraryContent),pack=useServerFn(generateCaptionPack),rewrite=useServerFn(rewritePublishCard),connectFn=useServerFn(generateConnectUrl),sync=useServerFn(syncAccounts),publish=useServerFn(publishContent),poll=useServerFn(pollPublishingStatus);
   const gen=useGenJob();
   const qc=useQueryClient();
@@ -71,7 +71,7 @@ export function FilmPublishScreen({ projectId, draftId, onSaveDraft }: {projectI
     const timer=setInterval(()=>poll({data:{jobId}}).then(r=>{setResult(r);qc.invalidateQueries({queryKey:['content-library']});qc.invalidateQueries({queryKey:['projects']});}).catch(()=>setNotice('Status check paused. Your post has not been submitted again.')),4000);return()=>clearInterval(timer);
   },[jobId,result?.status]);
   const run=async(name:string,fn:()=>Promise<void>)=>{setBusy(name);setNotice('');try{await fn();}catch(e){setNotice(name==='connect'||name==='publish'?resolvePublishingError(e).message:(e as Error).message);}finally{setBusy('');qc.invalidateQueries({queryKey:CREDIT_BALANCE_KEY});}};
-  const connect=(p:PublishingPlatform)=>run('connect',async()=>{await persist();const r=await connectFn({data:{platforms:[p],returnPath:`/app?draftId=${draftId}&connected=true`}});window.location.assign(r.accessUrl);});
+  const connect=(p:PublishingPlatform)=>run('connect',async()=>{await persist();const r=await connectFn({data:{platforms:[p],returnPath:`${returnBase}?draftId=${draftId}&connected=true`}});window.location.assign(r.accessUrl);});
   const patch=(p:PublishingPlatform,field:CopyField,text:string)=>setCopies(old=>({...old,[p]:{...emptyCopy(),...old[p],[field]:text}}));
   const generate=()=>run('copy',async()=>{
     await persist();const r=await gen.run({slot:"copy",title:"Your platform copy",stage:`Writing copy for ${selected.length} platform${selected.length>1?"s":""}…`,expectedSeconds:30,doneLabel:"Your platform copy is ready",paid:true,items:selected.map(p=>({label:String(p),state:"running" as const})),resultSelector:"#publish-copy"}, () => pack({data:{projectId,platforms:selected,requestId:crypto.randomUUID(),regenerate:Object.keys(copies).length?Date.now():undefined}}));

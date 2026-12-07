@@ -1,6 +1,7 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, LayoutDashboard, Calendar as CalendarIcon, Settings as SettingsIcon, LogOut, FolderOpen, Send, Search, Coins, Film } from "lucide-react";
+import { Home, Wand2, Calendar as CalendarIcon, Settings as SettingsIcon, LogOut, FolderOpen, Coins } from "lucide-react";
+import { NAV_ITEMS, creditSummary } from "@/lib/create-flow";
 import { getCreditBalance } from "@/lib/credits.functions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CREDIT_BALANCE_KEY } from "@/lib/credits";
@@ -22,17 +23,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
-const items = [
-  { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard, t1: "purple", t2: "pink" },
-  { title: "Research", url: "/research", icon: Search, t1: "teal", t2: "green" },
-  { title: "Clone Studio", url: "/app", icon: Copy, t1: "pink", t2: "rose" },
-  { title: "Reel Cloner", url: "/studio/inspiration", icon: Film, t1: "purple", t2: "pink" },
-  { title: "Projects", url: "/projects", icon: FolderOpen, t1: "purple", t2: "pink" },
-  { title: "Content Library", url: "/library", icon: FolderOpen, t1: "purple", t2: "pink" },
-  { title: "Content Calendar", url: "/calendar", icon: CalendarIcon, t1: "amber", t2: "orange" },
-  { title: "Publishing", url: "/publishing", icon: Send, t1: "indigo", t2: "violet" },
-  { title: "Settings & Integrations", url: "/settings", icon: SettingsIcon, t1: "slate", t2: "slate" },
-] as const;
+const ICONS = { '/dashboard': Home, '/create': Wand2, '/library': FolderOpen, '/calendar': CalendarIcon, '/settings': SettingsIcon } as const;
+const TONES = { '/dashboard': ['purple', 'pink'], '/create': ['pink', 'rose'], '/library': ['purple', 'pink'], '/calendar': ['amber', 'orange'], '/settings': ['slate', 'slate'] } as const;
+const items = NAV_ITEMS.map(i => ({ ...i, icon: ICONS[i.url], t1: TONES[i.url][0], t2: TONES[i.url][1] }));
 
 export function AppSidebar() {
   const { state, isMobile, setOpenMobile } = useSidebar();
@@ -58,10 +51,12 @@ export function AppSidebar() {
   const videoBalanceFn=useServerFn(getVideoCreditBalance);
   const {data:videoBalance}=useQuery({queryKey:VIDEO_BALANCE_KEY,queryFn:()=>videoBalanceFn(),staleTime:15000});
 
+  const summary = creditSummary(credits, videoBalance?.balance);
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <Link to="/app" className="flex items-center gap-2 px-2 py-1.5">
+        <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg cta-glow [animation:none] shrink-0 shadow-ig">
             <span className="text-sm font-black text-white">IG</span>
           </div>
@@ -75,11 +70,11 @@ export function AppSidebar() {
             <SidebarMenu>
               {items.map((item) => (
                 <SidebarMenuItem key={item.url}>
-                  <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.url === '/studio/inspiration' ? `${item.title} · Beta` : item.title}>
+                  <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
                     <Link
                       to={item.url}
                       onClick={closeMobile}
-                      title={item.url === '/app' ? 'Start an image, carousel or video' : item.url === '/studio/inspiration' ? 'Continue video scenes, references and delivery' : item.title}
+                      title={item.title}
                       className={`flex items-center gap-2.5 rounded-xl transition-colors ${
                         isActive(item.url)
                           ? "nav-active font-semibold"
@@ -96,7 +91,7 @@ export function AppSidebar() {
                       >
                         <item.icon className="h-3.5 w-3.5" />
                       </span>
-                      {(!collapsed || isMobile) && <><span className="min-w-0 truncate text-[15px]">{item.title}</span>{item.url === '/studio/inspiration' && <span className={`ml-auto shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-none ${isActive(item.url) ? 'border-primary-foreground/30 bg-primary-foreground/10 text-primary-foreground' : 'border-accent-primary/25 bg-accent-primary/10 text-accent-primary'}`}>Beta</span>}</>}
+                      {(!collapsed || isMobile) && <span className="min-w-0 truncate text-[15px]">{item.title}</span>}
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -110,18 +105,18 @@ export function AppSidebar() {
           to="/settings"
           search={{ section: "usage" } as any}
           onClick={closeMobile}
-          className="flex items-center gap-2 rounded-xl border border-border bg-card/60 px-3 py-2 text-sm transition-colors hover:bg-accent-primary/8"
-          title="Credit balance — see Settings → Usage for history"
+          aria-label="Credits"
+          className="flex items-start gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm transition-colors hover:bg-accent-primary/8"
+          title={`Credits: ${summary.plan ?? "…"} plan + ${summary.video ?? "…"} video`}
         >
-          <Coins className="h-4 w-4 shrink-0 text-accent-primary" />
-          {!collapsed && (
-            <>
-              <span className="font-mono font-bold tabular-nums">{credits ?? "…"}</span>
-              <span className="text-muted-foreground">plan credits</span>
-            </>
+          <Coins className="mt-0.5 h-4 w-4 shrink-0 text-accent-primary" />
+          {(!collapsed || isMobile) && (
+            <span className="min-w-0">
+              <span className="block"><span className="font-mono font-bold tabular-nums">{summary.total ?? "…"}</span> <span className="text-muted-foreground">credits</span></span>
+              <span className="block text-xs text-muted-foreground">{summary.plan ?? "…"} plan · {summary.video ?? "…"} video</span>
+            </span>
           )}
         </Link>
-        <Link to="/studio/inspiration" onClick={closeMobile} title="Separate video-credit balance" className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"><Film className="size-4 shrink-0 text-primary"/>{!collapsed&&<><span className="font-mono font-bold tabular-nums">{videoBalance?.balance??'…'}</span><span className="text-muted-foreground">video credits</span></>}</Link>
         <Button
           variant="ghost"
           size="sm"

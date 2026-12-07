@@ -9,6 +9,7 @@ export const StudioModel = z.enum(['auto', ...VIDEO_MODEL_IDS]);
 export const STUDIO_MODELS = VIDEO_MODEL_OPTIONS;
 /** A shot shows a real person when the owner recorded exact-likeness consent or it uses an uploaded photo of a person. */
 export function sceneHasRealPerson(scene: { project_id: string; scene_input?: unknown }, refs: { id: string; kind: string; storage_path: string; enabled?: boolean | null; project_id?: string | null }[], exactLikeness: boolean): boolean {
+  if ((scene.scene_input as { noPerson?: boolean } | null)?.noPerson === true) return false;
   if (exactLikeness) return true;
   const ids = (scene.scene_input as { referenceIds?: string[] } | null)?.referenceIds;
   const used = Array.isArray(ids) ? refs.filter(r => ids.includes(r.id)) : refs.filter(r => r.enabled && (!r.project_id || r.project_id === scene.project_id));
@@ -74,4 +75,10 @@ export function splitCachedObservations(evidence: any, transcript: string | null
   }));
   const audio = { spokenWords: transcript, segments, sound: null, provenance: { kind: transcript ? 'cached_transcript' : 'unknown', source: 'saved analysis' } };
   return { visual, audio, limitations: ['Visual and transcript evidence are separated from cached results; no new isolated-media passes were run.', 'Fields absent from saved evidence stay unknown.'], addedWorkspaceCredits: 0 };
+}
+/** Auto-detects a person in a shot from its saved description; the owner's "No person in this shot" tick wins. */
+export function sceneShowsPerson(input: unknown): boolean {
+  const i = (input ?? {}) as { noPerson?: boolean; action?: string; objects?: { name: string }[] };
+  if (i.noPerson === true) return false;
+  return /\b(person|people|woman|women|man|men|girl|boy|child|kid|baby|presenter|dancer|athlete|creator|she|he|they|her|his)\b/i.test(`${i.action ?? ''} ${(i.objects ?? []).map(o => o.name).join(' ')}`);
 }

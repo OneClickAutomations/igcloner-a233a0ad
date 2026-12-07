@@ -31,8 +31,7 @@ import {
   Loader2,
   Smartphone,
 } from "lucide-react";
-import { saveCreationDraft } from "@/lib/creation-drafts.functions";
-import { EMPTY_CREATION } from "@/lib/creation-draft";
+import { HomeRecent } from "@/components/HomeRecent";
 import { getResearchDashboard } from "@/lib/research.functions";
 import { ensureAnalysisThumbnails } from "@/lib/analysis-thumbs.functions";
 import {
@@ -306,7 +305,6 @@ function DashboardPageInner() {
   const [loading, setLoading] = useState(true);
   const [heroUrl, setHeroUrl] = useState("");
   const [openingAnalysis, setOpeningAnalysis] = useState(false);
-  const saveDraftFn = useServerFn(saveCreationDraft);
   const [firstName, setFirstName] = useState<string>("");
   const [stats, setStats] = useState({ posts: 0, clones: 0, saved: 0 });
   // created_at dates per metric, used for real deltas and sparklines.
@@ -450,25 +448,23 @@ function DashboardPageInner() {
         <div className="relative mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <span className="dashboard-heading-icon"><BarChart3 className="h-5 w-5" /></span>
-            <div><h2 className="text-xl font-bold">Dashboard</h2><p className="text-sm text-muted-foreground">Welcome back{firstName ? `, ${firstName}` : ""}</p></div>
+            <div><h2 className="text-xl font-bold">Home</h2><p className="text-sm text-muted-foreground">Welcome back{firstName ? `, ${firstName}` : ""}</p></div>
             <Button asChild variant="link" className="ml-auto shrink-0 gap-2 px-0">
               <Link to="/get-app" search={{ manual: true }}><Smartphone className="h-4 w-4" />Get the App</Link>
             </Button>
           </div>
-          <header className="dashboard-hero">
+          <HomeRecent />
+          <header className="dashboard-hero mt-6">
             <div className="dashboard-hero-copy">
               <h1><span>Steal the Strategy.</span><span>Not the Content.</span></h1>
               <p className="dashboard-hero-subline">Turn any Instagram or Facebook URL into powerful content intelligence.</p>
               <form className="dashboard-url" onSubmit={async (event) => {
                 event.preventDefault();
                 if (openingAnalysis) return;
-                if (!heroUrl.trim()) { navigate({ to: "/app" }); return; }
+                if (!heroUrl.trim()) { navigate({ to: "/create" }); return; }
                 setOpeningAnalysis(true);
-                try {
-                  const id = crypto.randomUUID();
-                  await saveDraftFn({ data: { id, title: "Untitled project", step: 0, state: { ...EMPTY_CREATION, url: heroUrl.trim() } } });
-                  await navigate({ to: "/app", search: { draftId: id } });
-                } catch (error) { toast.error(error instanceof Error ? error.message : "Could not open your post. Please try again."); }
+                try { await navigate({ to: "/create", search: { url: heroUrl.trim().slice(0, 600) } }); }
+                catch (error) { toast.error(error instanceof Error ? error.message : "Could not open your post. Please try again."); }
                 finally { setOpeningAnalysis(false); }
               }}>
                 <Globe className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -497,14 +493,14 @@ function DashboardPageInner() {
             />
             <StatTile
               icon={<Copy className="h-5 w-5" />}
-              tone={{ t1: "pink", t2: "rose" }} delta={clonesDelta} series={spark.clones} id="clones" onDetails={() => navigate({ to: "/projects" })}
+              tone={{ t1: "pink", t2: "rose" }} delta={clonesDelta} series={spark.clones} id="clones" onDetails={() => navigate({ to: "/library" })}
               label="Clones Generated"
               value={stats.clones}
               loading={loading}
             />
             <StatTile
               icon={<FolderOpen className="h-5 w-5" />}
-              tone={{ t1: "purple", t2: "violet" }} delta={savedDelta} series={spark.saved} id="saved" onDetails={() => navigate({ to: "/projects" })}
+              tone={{ t1: "purple", t2: "violet" }} delta={savedDelta} series={spark.saved} id="saved" onDetails={() => navigate({ to: "/library" })}
               label="Saved Projects"
               value={stats.saved}
               loading={loading}

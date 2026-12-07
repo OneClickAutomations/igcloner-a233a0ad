@@ -308,3 +308,15 @@ Return JSON {"scenes":[...]}.
       throw new Error(`Storyboard writing failed; ${cost} plan credits refunded. ${(e as Error).message}`.slice(0, 400));
     }
   });
+
+/** Owner override: a shot with no person in it can use the long-take model. Free; changes no picture. */
+export const setSceneNoPerson = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ sceneId: Id, noPerson: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: s } = await context.supabase.from('storyboard_scenes').select('id,scene_input').eq('id', data.sceneId).eq('user_id', context.userId).single();
+    if (!s) throw new Error('Scene not found.');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { error } = await supabaseAdmin.from('storyboard_scenes').update({ scene_input: { ...((s.scene_input ?? {}) as Record<string, unknown>), noPerson: data.noPerson } as any }).eq('id', s.id).eq('user_id', context.userId);
+    if (error) throw new Error(error.message);
+    return { noPerson: data.noPerson };
+  });

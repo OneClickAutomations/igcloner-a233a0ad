@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { redirect, createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { StudioPage } from "@/components/StudioPage";
 
@@ -19,5 +19,6 @@ export const Route = createFileRoute("/_authenticated/studio/")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  beforeLoad: () => { throw redirect({ to: "/create" }); },
   component: StudioPage,
 });

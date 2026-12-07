@@ -1,8 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { redirect, createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { InspirationStudio, inspirationQuery } from '@/components/InspirationStudio';
 export const Route = createFileRoute('/_authenticated/studio/inspiration')({
   validateSearch: z.object({ projectId: z.string().uuid().optional(), delivery: z.boolean().optional() }),
+  // Starting a new video now happens in Create; an existing video still opens here.
+  beforeLoad: ({ search }) => { if (!search.projectId) throw redirect({ to: '/create', search: { kind: 'reel' } }); },
   loaderDeps: ({ search }) => ({ projectId: search.projectId }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(inspirationQuery(deps.projectId)),
   head: () => ({ meta: [

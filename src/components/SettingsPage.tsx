@@ -29,7 +29,7 @@ const NAV_ITEMS = [
   { key: "subscription", label: "Subscription", icon: CreditCard },
   { key: "billing", label: "Billing", icon: Receipt },
   { key: "api-keys", label: "API Keys", icon: Key },
-  { key: "social-accounts", label: "Social Accounts", icon: Share2 },
+  { key: "social-accounts", label: "Connected accounts", icon: Share2 },
   { key: "publishing", label: "Publishing", icon: Send },
   { key: "preferences", label: "Preferences", icon: Sliders },
   { key: "usage", label: "Usage", icon: BarChart2 },

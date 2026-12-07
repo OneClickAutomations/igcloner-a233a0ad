@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { redirect, createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { CreateProjectWizard } from "@/components/CreateProjectWizard";
 import { CreatorStudio } from "@/components/CreatorStudio";
@@ -23,6 +23,8 @@ export const Route = createFileRoute("/_authenticated/app")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  // The guided flow lives at /create; saved older drafts and formats still open here.
+  beforeLoad: ({ search }) => { if (!search.draftId && !search.format && !search.advanced && !search.studio && !search.connected) throw redirect({ to: "/create", search: search.analysisId ? { analysisId: search.analysisId } : {} }); },
   component: AppRoute,
 });
 

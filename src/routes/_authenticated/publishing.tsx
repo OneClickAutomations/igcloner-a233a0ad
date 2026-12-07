@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { redirect, createFileRoute } from "@tanstack/react-router";
 import { PublishingCenter } from "@/components/PublishingCenter";
 
 type PublishingSearch = {
@@ -29,5 +29,7 @@ export const Route = createFileRoute("/_authenticated/publishing")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  // Account connections moved to Settings; queue/history tabs and connection returns still open here.
+  beforeLoad: ({ search }) => { if (!search.tab && !search.connected && !search.projectId) throw redirect({ to: "/settings", search: { section: "social-accounts" } }); },
   component: PublishingCenter,
 });

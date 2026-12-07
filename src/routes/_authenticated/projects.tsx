@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { redirect, createFileRoute } from "@tanstack/react-router";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { ProjectsPage } from "@/components/ProjectsPage";
@@ -25,5 +25,7 @@ export const Route = createFileRoute("/_authenticated/projects")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  // Projects now live in Library; the old address keeps working.
+  beforeLoad: () => { throw redirect({ to: "/library" }); },
   component: ProjectsPage,
 });

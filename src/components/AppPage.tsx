@@ -47,7 +47,7 @@ function detectPostType(url: string): string | null {
 
 export function AppPage({ embedded = false, initialUrl = '', autoStart = true, sourceAnalysisId, onUrlChange, onAnalysisReady, onAnalysisStarted }: { autoStart?: boolean; embedded?: boolean; initialUrl?: string; sourceAnalysisId?: string; onUrlChange?: (url: string) => void; onAnalysisReady?: (id: string) => void; onAnalysisStarted?: (id:string)=>Promise<void> } = {}) {
   const navigate = useNavigate();
-  const search = useSearch({ from: "/_authenticated/app" });
+  const search = useSearch({ strict: false });
   const analyzeFn = useServerFn(analyzeInstagramPost);
   const loadFn = useServerFn(getAnalysisById);
   const advanceFn = useServerFn(advanceAnalysis);
