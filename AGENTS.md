@@ -37,4 +37,3 @@
 - One likeness switch: the saved per-analysis choice (latest wins, read server-side) selects source-frame edits and real-person-capable video models; otherwise the new-face path.
 - Creator Studio (default /app) reuses existing engines; on-picture words are a browser text layer saved as free "final" assets that publishing prefers.
 - Key-moment shots are two consecutive scenes; the second starts on the first's end still, so assembly joins them.
-

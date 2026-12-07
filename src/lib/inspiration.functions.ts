@@ -174,6 +174,7 @@ export const animateInspirationScene = createServerFn({ method: 'POST' }).middle
     if (!s) throw new Error('Scene not found.');
     const { assertAnimationReady } = await import('./inspiration');
     assertAnimationReady({ ...s, action_objects: s.action_objects as any, object_checks: s.object_checks as unknown as ObjectCheck[] });
+    if (!s.end_still_path || !s.end_approved_at) throw new Error('Generate and approve the end still before animation.');
     if (data.revision !== s.revision) throw new Error('The scene changed. Review a new quote.');
     const clip = planClip({ ...await shotNeeds(context.supabase, context.userId, s, data.model), resolution: data.resolution });
     const price = clip.videoCredits;

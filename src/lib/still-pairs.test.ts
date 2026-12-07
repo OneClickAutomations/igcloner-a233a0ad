@@ -19,6 +19,7 @@ describe('start + end still pairs', () => {
   });
   it('allows animation only when every still of the shot is approved', () => {
     const base = { still_path: 'a', approved_at: 'now', approved_revision: 2, revision: 2 };
+    expect(shotStillsApproved(base)).toBe(false);
     expect(shotStillsApproved({ ...base, end_still_path: 'b' })).toBe(false);
     expect(shotStillsApproved({ ...base, end_still_path: 'b', end_approved_at: 'now' })).toBe(true);
     expect(shotStillsApproved({ ...base, approved_revision: 1, end_still_path: 'b', end_approved_at: 'now' })).toBe(false);

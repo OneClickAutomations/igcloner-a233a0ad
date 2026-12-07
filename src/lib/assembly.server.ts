@@ -22,7 +22,8 @@ export async function submitAssembly(job:any,config:{key:string;environment:'v1'
   };
   const settings=AssemblyOptions.parse(job.input);
   const clips=await Promise.all((job.clip_snapshot as AssemblyClip[]).map(async c=>({...c,url:await sign(c.path)})));
-  const media:{voiceover?:string;music?:string;logo?:string;captions?:string;sfx?:string[]}={};
+  const media:{voiceover?:string;music?:string;logo?:string;captions?:string;sfx?:string[];mixed?:string}={};
+  if(settings.mixedAudioPath) media.mixed=await sign(settings.mixedAudioPath);
   if(settings.sfx.length) media.sfx=await Promise.all(settings.sfx.map(fx=>sign(fx.path)));
   if(settings.voiceoverPath) media.voiceover=await sign(settings.voiceoverPath);
   if(settings.musicPath) media.music=await sign(settings.musicPath);

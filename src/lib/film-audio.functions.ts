@@ -70,8 +70,8 @@ export const generateFilmMusic = createServerFn({ method: 'POST' }).middleware([
       const { bytes } = await eleven(MUSIC_ENDPOINT, key, { prompt, music_length_ms: trackSeconds * 1000, model_id: MUSIC_MODEL, ...(data.vocals ? {} : { force_instrumental: true }) });
       const path = `${context.userId}/${project.id}/assembly-input/music-${c.attempt.id}.mp3`;
       const { error: up } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: 'audio/mpeg' }); if (up) throw new Error('The track could not be saved. Your video credits were refunded.');
-      const { error: saved } = await db.from('film_audio_attempts').update({ status: 'completed', result: { path, seconds: trackSeconds }, updated_at: new Date().toISOString() }).eq('id', c.attempt.id).eq('status', 'claimed');
-      if (saved) throw new Error('The track could not be saved. Your video credits were refunded.');
+      const { data: completed, error: saved } = await db.from('film_audio_attempts').update({ status: 'completed', result: { path, seconds: trackSeconds }, updated_at: new Date().toISOString() }).eq('id', c.attempt.id).eq('status', 'claimed').select('id').maybeSingle();
+      if (saved || !completed) throw new Error('The track could not be saved. Your video credits were refunded.');
       const { data: url } = await db.storage.from(BUCKET).createSignedUrl(path, 3600);
       return { id: c.attempt.id as string, path, seconds: trackSeconds, url: url?.signedUrl ?? null, billed };
     } catch (e) { await db.rpc('fail_film_audio', { p_attempt: c.attempt.id, p_reason: (e as Error).message }); throw e; }
@@ -101,8 +101,8 @@ export const generateFilmSfx = createServerFn({ method: 'POST' }).middleware([re
           return { id: item.id, path, duration: item.duration, url: url?.signedUrl ?? null };
         })));
       }
-      const { error: saved } = await db.from('film_audio_attempts').update({ status: 'completed', result: { items: items.map(({ url: _url, ...rest }) => rest) }, updated_at: new Date().toISOString() }).eq('id', c.attempt.id).eq('status', 'claimed');
-      if (saved) throw new Error('The sound effects could not be saved. Your video credits were refunded.');
+      const { data: completed, error: saved } = await db.from('film_audio_attempts').update({ status: 'completed', result: { items: items.map(({ url: _url, ...rest }) => rest) }, updated_at: new Date().toISOString() }).eq('id', c.attempt.id).eq('status', 'claimed').select('id').maybeSingle();
+      if (saved || !completed) throw new Error('The sound effects could not be saved. Your video credits were refunded.');
       return { items, billed };
     } catch (e) { await db.rpc('fail_film_audio', { p_attempt: c.attempt.id, p_reason: (e as Error).message }); throw e; }
   });

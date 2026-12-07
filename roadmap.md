@@ -136,3 +136,12 @@
 
 ## Mobile-first hero — December 5
 - [x] New headline, mascot-led phone layout, compact link box, format icons; both themes; all widths
+
+## Create Pass 4 — music, SFX and paired stills
+- [x] ElevenLabs music and timed SFX, measured quotes, private takes, atomic charge/refund and lazy stale recovery
+- [x] Start/end pairs, own-start continuity, separate approvals and key-moment split/toggle
+- [x] AI hook with template fallback; Home status from clip/render jobs
+- [x] Browser full-mix -14 LUFS normalization with private audio passed to Shotstack; pure loudness/timeline tests
+- [x] Signed-in music/SFX generation, one sandbox mix render and end-still approval; light/dark phone/desktop layouts
+- [ ] Full new start→key→end animation benchmark and vocals/drop precision — not exercised; requires additional paid generation
+- [ ] Normalized final render readback — existing test shot's toggle changed its revision, so its older clip no longer qualifies; requires a current-revision clip

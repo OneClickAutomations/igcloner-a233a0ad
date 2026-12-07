@@ -22,7 +22,7 @@ export const startAssembly=createServerFn({method:'POST'}).middleware([requireSu
   const {rendererConfig,submitAssembly}=await import('./assembly.server');const config=rendererConfig();if(!config)throw new Error('Assembly not configured yet. No credits charged.');
   const clips=await ownedClips(context,data.projectId);if(JSON.stringify(clips)!==JSON.stringify(data.clips))throw new Error('Clips changed. Review a new quote.');
   const duration=clips.reduce((n,c)=>n+c.duration,0);validateCaptions(data.options.captions,duration);const quote=renderQuote(duration,config.environment);if(quote.customerCredits!==data.confirmedCredits)throw new Error('Price changed. Review a new quote.');
-  for(const path of [data.options.voiceoverPath,data.options.musicPath,data.options.logoPath,...data.options.sfx.map(fx=>fx.path)].filter(Boolean)){if(!path?.startsWith(`${context.userId}/${data.projectId}/assembly-input/`) && !path?.startsWith(`${context.userId}/references/`))throw new Error('Assembly media must be privately uploaded by this account.');}
+  for(const path of [data.options.mixedAudioPath,data.options.voiceoverPath,data.options.musicPath,data.options.logoPath,...data.options.sfx.map(fx=>fx.path)].filter(Boolean)){if(!path?.startsWith(`${context.userId}/${data.projectId}/assembly-input/`) && !path?.startsWith(`${context.userId}/references/`))throw new Error('Assembly media must be privately uploaded by this account.');}
   const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
   const {data:claim,error}=await db.rpc('claim_assembly_job',{p_user:context.userId,p_project:data.projectId,p_request:data.requestKey,p_input:data.options,p_snapshot:clips,p_billed:quote.customerCredits,p_usd:quote.renderUsd,p_environment:config.environment});if(error)throw new Error(error.message);const c=claim as any;
   if(c.existing)return {jobId:c.job.id};
@@ -40,4 +40,18 @@ export const uploadAssemblyMedia=createServerFn({method:'POST'}).middleware([req
   if((data.kind==='logo')!==data.mime.startsWith('image/'))throw new Error('Wrong file type.');const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0));if(!bytes.length||bytes.length>10*1024*1024)throw new Error('Media must be under 10MB.');
   const ext={'audio/mpeg':'mp3','audio/wav':'wav','audio/mp4':'m4a','image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[data.mime];const path=`${context.userId}/${data.projectId}/assembly-input/${crypto.randomUUID()}.${ext}`;
   const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');const {error}=await db.storage.from('video-inspiration').upload(path,bytes,{contentType:data.mime});if(error)throw new Error('Assembly media upload failed.');return {path};
+});
+/** Owner-only listening URLs used to normalize the final audio mix in the browser before rendering. */
+export const getAssemblyAudioInputs=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((d:unknown)=>Input.parse(d)).handler(async({data,context})=>{
+  const clips=await ownedClips(context,data.projectId),seconds=clips.reduce((n,c)=>n+c.duration,0);
+  const sign=async(path:string)=>{
+    if(!path.startsWith(`${context.userId}/${data.projectId}/assembly-input/`) && !path.startsWith(`${context.userId}/references/`))throw new Error('Sound is not owned by this video.');
+    const {data:url,error}=await context.supabase.storage.from('video-inspiration').createSignedUrl(path,3600);if(error||!url)throw new Error('A saved sound could not be loaded.');return url.signedUrl;
+  };
+  const layers:{url:string;start:number;duration:number;volume:number;duckUntil?:number;fade?:boolean}[]=[];
+  const v=data.options.voiceoverPath,voiceSeconds=Math.min(seconds,data.options.voiceoverDuration??seconds);
+  if(v)layers.push({url:await sign(v),start:0,duration:voiceSeconds,volume:1});
+  if(data.options.musicPath)layers.push({url:await sign(data.options.musicPath),start:0,duration:seconds,volume:data.options.musicVolume,...(v?{duckUntil:voiceSeconds}:{}),fade:true});
+  for(const fx of data.options.sfx)layers.push({url:await sign(fx.path),start:fx.start,duration:fx.duration,volume:fx.volume});
+  return {layers,seconds};
 });

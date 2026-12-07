@@ -46,11 +46,11 @@ describe('sound-effect timeline', () => {
   it('suggests effects from the beats, placed inside their shots', () => {
     const s = suggestSfx(analysis, 10);
     expect(s.map(x => x.prompt.split(' — ')[1])).toEqual(['hard impact thunk', 'body or object landing with a dull thud']);
-    expect(s[0]!.at).toBeGreaterThan(3); expect(s[0]!.at).toBeLessThan(7);
-    expect(s[1]!.at).toBeGreaterThan(7); expect(s[1]!.at).toBeLessThan(10);
+    expect(s[0]?.at).toBeGreaterThan(3); expect(s[0]?.at).toBeLessThan(7);
+    expect(s[1]?.at).toBeGreaterThan(7); expect(s[1]?.at).toBeLessThan(10);
   });
   it('rescales suggestion times when the new video is a different length', () => {
-    expect(suggestSfx(analysis, 20)[0]!.at).toBeCloseTo(suggestSfx(analysis, 10)[0]!.at * 2, 1);
+    expect((suggestSfx(analysis, 20)[0]?.at ?? NaN)).toBeCloseTo((suggestSfx(analysis, 10)[0]?.at ?? NaN) * 2, 1);
   });
   it('keeps every effect inside the video, in time order', () => {
     const placed = placeSfx([{ at: 9.8, duration: 2 }, { at: 1.6, duration: 1 }, { at: 40, duration: 1 }], 10);

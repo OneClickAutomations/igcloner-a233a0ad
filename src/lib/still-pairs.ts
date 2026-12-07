@@ -25,7 +25,7 @@ export function stillLabels(s: PairScene): { start: string; end: string } {
 export function startApproved(s: PairScene) { return Boolean(s.still_path && s.approved_at && s.approved_revision === s.revision); }
 export function endApproved(s: PairScene) { return Boolean(s.end_still_path && s.end_approved_at); }
 /** Animation is allowed only when every still the shot has is approved. */
-export function shotStillsApproved(s: PairScene) { return startApproved(s) && (!s.end_still_path || endApproved(s)); }
+export function shotStillsApproved(s: PairScene) { return startApproved(s) && endApproved(s); }
 
 const INSTANT = /\b(kick|hit|strik|struck|slam|smash|punch|miss|fall|fell|trip|slip|drop|crash|catch|caught|reveal|land|splash|break|broke|shatter|pop|explod|collid|bump|knock|spill|throw|toss|impact|bang|slap)\w*/gi;
 const stems = (t: string) => new Set((t.toLowerCase().match(/[a-z]{4,}/g) ?? []).map(w => w.slice(0, 5)));
@@ -46,6 +46,6 @@ export function detectKeyMoment(hook: string, shots: { text: string; duration: n
     for (const w of instants) if (s.text.toLowerCase().includes(w)) score += 2;
     if (score > bestScore) { best = i; bestScore = score; }
   });
-  if (best < 0) { const long = shots.map((s, i) => ({ s, i })).filter(x => x.s.duration >= 6); if (long.length === 1 && shots.length === 1) return long[0]!.i; }
+  if (best < 0) { const long = shots.map((s, i) => ({ s, i })).filter(x => x.s.duration >= 6); if (long.length === 1 && shots.length === 1) return long[0]?.i ?? -1; }
   return best;
 }

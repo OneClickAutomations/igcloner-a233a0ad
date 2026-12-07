@@ -144,3 +144,11 @@ export function loudnessGain(lufs: number | null | undefined, target = TARGET_LU
   if (lufs === null || lufs === undefined || !Number.isFinite(lufs)) return 1;
   return Math.round(Math.min(1, 10 ** ((target - lufs) / 20)) * 100) / 100;
 }
+
+export function normalizePcm(channels: Float32Array[], target = TARGET_LUFS) {
+  const lufs = integratedLufs(channels);
+  if (!Number.isFinite(lufs)) return { channels, lufs: null as number | null };
+  const gain = 10 ** ((target - lufs) / 20), ceiling = 10 ** (-1 / 20);
+  const normalized = channels.map(ch => Float32Array.from(ch, sample => Math.max(-ceiling, Math.min(ceiling, sample * gain))));
+  return { channels: normalized, lufs: integratedLufs(normalized) };
+}
