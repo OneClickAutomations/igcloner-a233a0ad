@@ -66,3 +66,9 @@ describe('text-only look matching', () => {
     expect(stillContinuityPrompt(1)).toContain('Explicit latest owner appearance changes');
   });
 });
+import { writtenLook as look } from './look-brief';
+describe('older saved look briefs', () => {
+  it('treats a field the brief never had as unclear instead of failing', () => {
+    expect(look({ hair: 'short dark hair', outfit: 'hooded jacket' } as any)).toContain('ethnicity: unclear');
+  });
+});

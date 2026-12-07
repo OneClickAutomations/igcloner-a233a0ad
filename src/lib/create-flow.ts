@@ -166,3 +166,34 @@ export function creditSummary(plan: number | null | undefined, video: number | n
   const p = plan ?? null, v = video ?? null;
   return { total: p === null || v === null ? null : p + v, plan: p, video: v };
 }
+
+/** The compact breakdown a short AI call turns into one natural hook sentence. */
+export function hookBrief(analysis: any): string {
+  const dna = analysis?.dna ?? analysis?.dna_analysis ?? {}, video = analysis?.evidence?.video ?? {};
+  const plain = (v: unknown, max = 220) => clean(String(v ?? '').replace(/\s*\((?:observed|inferred)[^)]*\)/gi, ''), max);
+  const shots: any[] = [...(video.shots ?? [])].sort((a, b) => Number(a.start) - Number(b.start)).slice(0, 12);
+  const lines = shots.map(s => `${mmss(Number(s.start) || 0)}–${mmss(Number(s.end) || 0)}: ${plain(s.action || s.onScreen)}${(s.onScreenText ?? []).length ? ` [text on screen: ${(s.onScreenText as any[]).map(t => plain(t.text, 80)).join(' / ')}]` : ''}`);
+  const slides: any[] = analysis?.evidence?.slides ?? [];
+  const pictures = slides.slice(0, 10).map((s, i) => `Slide ${i + 1}: ${plain(s.composition || (s.subjects ?? []).join(', '))}${s.exactText ? ` [text: ${plain(s.exactText, 120)}]` : ''}`);
+  return [
+    ...lines, ...pictures,
+    video.audio?.description ? `Sound: ${plain(video.audio.description, 160)}` : '',
+    dna.hookBreakdown?.mechanism ? `Analyst note: ${plain(dna.hookBreakdown.mechanism, 200)}` : '',
+    dna.attentionDrivers?.visualHook ? `Opening: ${plain(dna.attentionDrivers.visualHook, 200)}` : '',
+  ].filter(Boolean).join('\n').slice(0, 3500);
+}
+export const HOOK_SYSTEM = 'You explain why a short social post works. Reply with ONE plain sentence, at most 28 words, that says concretely what happens and what the twist or payoff is, the way a friend would describe it (for example: "She tries to kick the bottles but misses and kicks the table, then celebrates anyway"). No names, no handles, no hashtags, no quotation marks, no preamble, no analysis words like "hook" or "engagement".';
+/** One clean sentence from the model's reply, or '' when the reply is unusable (the template is used instead). */
+export function cleanHookSentence(text: unknown): string {
+  const first = String(text ?? '').replace(/[\r\n]+/g, ' ').replace(/^\s*(?:hook|answer|sentence)\s*:\s*/i, '').replace(/^["“'‘\s]+|["”'’\s]+$/g, '').replace(/@\w+/g, '').replace(/\s+/g, ' ').trim();
+  const sentence = (first.match(/^.*?[.!?](?=["”'’]?(?:\s|$))/)?.[0] ?? first).replace(/[.\s"”'’]+$/, '').trim();
+  const count = sentence.split(/\s+/).filter(Boolean).length;
+  return count >= 4 && count <= 45 && sentence.length <= 300 ? sentence : '';
+}
+
+/** Home's "Rendering" badge: true only while a clip or the final video is actually being made. */
+export const LIVE_CLIP = ['claimed', 'submitting', 'queued', 'in_progress', 'collecting'] as const;
+export const LIVE_RENDER = ['claimed', 'submitting', 'queued', 'fetching', 'rendering', 'saving'] as const;
+export function isRendering(clipStatuses: (string | null | undefined)[], renderStatuses: (string | null | undefined)[]): boolean {
+  return clipStatuses.some(s => (LIVE_CLIP as readonly string[]).includes(String(s))) || renderStatuses.some(s => (LIVE_RENDER as readonly string[]).includes(String(s)));
+}

@@ -16,13 +16,13 @@ export async function saveInspirationStill(admin: Admin, a: any, bytes: Uint8Arr
   const { error: up } = await admin.storage.from('video-inspiration').upload(path, bytes, { contentType: 'image/png', upsert: true }); if (up) throw new Error(up.message);
   await admin.from('scene_attempts').update({ status: 'completed', result_url: path, lease_until: null }).eq('id', a.id).neq('status', 'failed');
   if (a.frame === 'last') {
-    const { error } = await admin.from('storyboard_scenes').update({ end_still_path: path }).eq('id', a.scene_id); if (error) throw new Error(error.message);
+    const { error } = await admin.from('storyboard_scenes').update({ end_still_path: path, end_approved_at: null }).eq('id', a.scene_id); if (error) throw new Error(error.message);
     // A split shot's second clip starts on the first clip's key-moment frame, so the two join without a jump.
     const { data: cur2 } = await admin.from('storyboard_scenes').select('project_id,scene_order').eq('id', a.scene_id).single();
     const { data: next } = cur2 ? await admin.from('storyboard_scenes').select('id,scene_input').eq('project_id', cur2.project_id).eq('scene_order', cur2.scene_order + 1).maybeSingle() : { data: null };
     if (next?.scene_input?.startsFromPreviousEnd) await admin.from('storyboard_scenes').update({ still_path: path, object_checks: [], status: 'still_ready' }).eq('id', next.id);
   } else {
-    const { error } = await admin.from('storyboard_scenes').update({ still_path: path, object_checks: [], approved_at: null, approved_revision: null, status: 'still_ready' }).eq('id', a.scene_id).eq('revision', a.scene_revision); if (error) throw new Error(error.message);
+    const { error } = await admin.from('storyboard_scenes').update({ still_path: path, object_checks: [], approved_at: null, approved_revision: null, end_approved_at: null, status: 'still_ready' }).eq('id', a.scene_id).eq('revision', a.scene_revision); if (error) throw new Error(error.message);
   }
   return { ok: true, outfitFallback: (cur?.outfit_fallback ?? a.outfit_fallback) === true, outfitUsed: cur?.outfit_used ?? a.outfit_used ?? undefined };
 }

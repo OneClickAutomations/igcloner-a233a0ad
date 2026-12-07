@@ -43,6 +43,12 @@ export const STUDIO_PRICING = {
   rates: { 'google/veo-3.1-fast':0.4, 'google/veo-3.1-lite':0.2, 'google/gemini-omni-1.1-flash':0.41, 'bytedance/seedance-2.5':0.9248 },
   provisional: ['google/gemini-omni-1.1-flash','stillWorkspaceCredits'] as readonly string[],
   renderUsdPerMinute: 0.20,
+  /**
+   * ElevenLabs music and sound effects, measured on the owner's Creator plan 2026-12-07:
+   * a 10s music_v1 track moved the usage counter by 138 credits (~14/s) and a 2s sound effect reported
+   * character-cost 22 (11/s). Creator is $22 per 100,000 credits = $0.00022 per credit.
+   */
+  audio: { elevenUsdPerCredit: 0.00022, musicCreditsPerSecond: 14, sfxCreditsPerSecond: 11 },
 } as const;
 export const VIDEO_BALANCE_KEY = ['video-credit-balance'] as const;
 export function videoCreditsForUsd(usd: number) {

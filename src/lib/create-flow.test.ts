@@ -68,3 +68,20 @@ describe('library tabs', () => {
     expect(libraryTab({ media: [{}], job: { status: 'partially_published' } })).toBe('published');
   });
 });
+
+import { cleanHookSentence as cleanHook, hookBrief as brief, isRendering as rendering } from './create-flow';
+describe('AI hook sentence and Home status', () => {
+  it('keeps one clean sentence from the AI reply', () => {
+    expect(cleanHook('Hook: "She tries to kick the bottles but misses and kicks the table." Then more text.')).toBe('She tries to kick the bottles but misses and kicks the table');
+  });
+  it('falls back to the template when the reply is unusable', () => { expect(cleanHook('')).toBe(''); expect(cleanHook('Nope')).toBe(''); });
+  it('builds the brief from the beats in time order', () => {
+    expect(brief({ evidence: { video: { shots: [{ start: 3, end: 7, action: 'She kicks the table' }, { start: 0, end: 3, action: 'She lines up bottles' }] } } }).split('\n')[0]).toContain('She lines up bottles');
+  });
+  it('shows Rendering only while a clip or the final video is really being made', () => {
+    expect(rendering(['completed'], [])).toBe(false);
+    expect(rendering(['in_progress'], [])).toBe(true);
+    expect(rendering([], ['rendering'])).toBe(true);
+    expect(rendering(['failed'], ['completed', 'failed'])).toBe(false);
+  });
+});

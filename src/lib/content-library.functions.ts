@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { LIVE_CLIP, LIVE_RENDER, isRendering } from './create-flow';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
@@ -11,6 +12,11 @@ async function libraryRows(context: any, id?: string) {
   for (const r of [pr, fr, ar, jr]) if (r.error) throw new Error(r.error.message);
   const films = fr.data ?? [];
   const filmIds = films.map((f: any) => f.id);
+  // Real job state for Home's "Rendering" badge: clips being animated or a final video being put together right now.
+  const [liveClips, liveRenders] = filmIds.length ? await Promise.all([
+    db.from('scene_attempts').select('project_id,status').eq('user_id', uid).in('project_id', filmIds).eq('operation', 'animate').in('status', [...LIVE_CLIP]),
+    db.from('assembly_jobs').select('project_id,status').eq('user_id', uid).in('project_id', filmIds).in('status', [...LIVE_RENDER]),
+  ]) : [{ data: [] }, { data: [] }];
   const [renders, scenes, attempts] = filmIds.length ? await Promise.all([
     db.from('assembly_jobs').select('*').eq('user_id', uid).in('project_id', filmIds).eq('status', 'completed').order('created_at', { ascending: false }),
     db.from('storyboard_scenes').select('*').eq('user_id', uid).in('project_id', filmIds).order('scene_order'),
@@ -65,7 +71,7 @@ async function libraryRows(context: any, id?: string) {
       thumbnail = media.find(m => m.type === 'image')?.url ?? '';
     }
     const source = analyses?.find((a: any) => a.id === p.analysis_id);
-    return { ...p, project_data: pd, media, thumbnail, source_url: p.source_url ?? source?.instagram_url, source_account: p.source_account ?? source?.source_account, job: jr.data?.find((j: any) => j.project_id === p.id) ?? null, finished: p.format !== 'film' || !!renders.data?.find((r: any) => r.project_id === p.id) };
+    return { ...p, project_data: pd, media, thumbnail, source_url: p.source_url ?? source?.instagram_url, source_account: p.source_account ?? source?.source_account, job: jr.data?.find((j: any) => j.project_id === p.id) ?? null, finished: p.format !== 'film' || !!renders.data?.find((r: any) => r.project_id === p.id), rendering: p.format === 'film' && isRendering((liveClips.data ?? []).filter((c: any) => c.project_id === p.id).map((c: any) => c.status), (liveRenders.data ?? []).filter((r: any) => r.project_id === p.id).map((r: any) => r.status)) };
   }));
 }
 

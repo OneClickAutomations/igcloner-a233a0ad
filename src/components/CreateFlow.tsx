@@ -19,6 +19,8 @@ import { creationSources, listCreationDrafts, loadCreationDraft, saveCreationDra
 import { createProject, updateProject } from '@/lib/projects.functions';
 import { createInspirationProject } from '@/lib/inspiration.functions';
 import { prefillRemixStoryboard } from '@/lib/video-remake.functions';
+import { applyKeyMoment } from '@/lib/inspiration.functions';
+import { writeHookSentence } from '@/lib/create-flow.functions';
 import { faithfulDirection } from '@/lib/remix-directions';
 import { getLibraryContent } from '@/lib/content-library.functions';
 import { listResearchReports, getResearchReport } from '@/lib/research.functions';
@@ -94,7 +96,8 @@ export function CreateFlow() {
   const navigate = useNavigate(), qc = useQueryClient();
   const saveFn = useServerFn(saveCreationDraft), loadFn = useServerFn(loadCreationDraft), draftsFn = useServerFn(listCreationDrafts), sourcesFn = useServerFn(creationSources);
   const analysisFn = useServerFn(getAnalysisById), libraryFn = useServerFn(getLibraryContent);
-  const createFn = useServerFn(createProject), updateFn = useServerFn(updateProject), filmFn = useServerFn(createInspirationProject), prepareFn = useServerFn(prefillRemixStoryboard);
+  const createFn = useServerFn(createProject), updateFn = useServerFn(updateProject), filmFn = useServerFn(createInspirationProject), prepareFn = useServerFn(prefillRemixStoryboard), keyMomentFn = useServerFn(applyKeyMoment), hookFn = useServerFn(writeHookSentence);
+  const [hookWriting, setHookWriting] = useState(false), hookAsked = useRef('');
   const [state, setState] = useState<FlowState>(EMPTY_FLOW), [id, setId] = useState('');
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [saved, setSaved] = useState('');
   const [analyzing, setAnalyzing] = useState(false), [ideas, setIdeas] = useState(false), [autoUrl, setAutoUrl] = useState(''), [fullOpen, setFullOpen] = useState(false);
@@ -137,7 +140,14 @@ export function CreateFlow() {
   }, [search.draftId, search.projectId]);
 
   // The AI's one-sentence hook is proposed once per source, from the saved breakdown.
-  useEffect(() => { if (analysis && !state.hook.proposed && !state.hook.answer) { const proposed = proposedHook(analysis); if (proposed) setState(s => ({ ...s, hook: { ...s.hook, proposed } })); } }, [analysis, state.hook.proposed, state.hook.answer]);
+  // A short AI call writes it so it reads naturally; if that fails, the sentence built from the breakdown is used.
+  useEffect(() => {
+    const analysisId = state.analysisId;
+    if (!analysis || !analysisId || state.hook.proposed || state.hook.answer || hookAsked.current === analysisId) return;
+    hookAsked.current = analysisId; setHookWriting(true);
+    const use = (proposed: string) => { if (proposed) setState(s => s.analysisId === analysisId && !s.hook.proposed && !s.hook.answer ? { ...s, hook: { ...s.hook, proposed } } : s); };
+    hookFn({ data: { analysisId } }).then(r => use(r.hook || proposedHook(analysis))).catch(() => use(proposedHook(analysis))).finally(() => setHookWriting(false));
+  }, [analysis, state.analysisId, state.hook.proposed, state.hook.answer]);
 
   const title = (s: FlowState) => s.title.trim() || (analysis?.dna as any)?.sourceAccount || 'Untitled project';
   const persist = (next = current.current) => {
@@ -176,6 +186,8 @@ export function CreateFlow() {
     let noShots = false;
     try { await prepareFn({ data: { projectId, direction, instructions, referenceIds: [], speechMode, replace: !!s.preparedKey } }); }
     catch (e) { if (/No source shots/i.test((e as Error).message)) noShots = true; else throw e; }
+    // When the confirmed hook turns on one instant, that shot gets a key-moment still (free; the owner can switch it off per shot).
+    if (!noShots) await keyMomentFn({ data: { projectId, hook: confirmedHook(s.hook) } }).catch(() => {});
     await qc.invalidateQueries({ queryKey: ['inspiration-studio'] });
     const old = s.production ?? {};
     return { ...s, projectId, preparedKey: key, production: { ...old, noShots, remixDirectionId: direction.id, remixDirection: direction, remixInstructions: instructions, prepared: true, speechMode, assembly: old['assembly'] ?? { addVoice: s.changes.sound === 'voiceover', addMusic: s.changes.sound === 'music' } } };
@@ -262,7 +274,7 @@ export function CreateFlow() {
             <ReviewCard title="Did we get the hook right?" icon={Sparkles}>
               <div id="hook-confirmation" className="space-y-4">
                 <p className="text-sm font-semibold uppercase tracking-wide text-review-muted">Here’s the hook/twist we think makes this work</p>
-                <p className="break-words text-xl font-bold leading-snug">{state.hook.proposed ? `“${state.hook.proposed}”` : 'We could not put the hook into one sentence. Tell us what it is below.'}</p>
+                <p className="break-words text-xl font-bold leading-snug">{state.hook.proposed ? `“${state.hook.proposed}”` : hookWriting ? 'Reading the breakdown…' : 'We could not put the hook into one sentence. Tell us what it is below.'}</p>
                 <p className="font-semibold">Is that right?</p>
                 <div className="flex flex-wrap gap-3">
                   <Button size="lg" variant={state.hook.answer === 'yes' ? 'default' : 'outline'} aria-pressed={state.hook.answer === 'yes'} disabled={!state.hook.proposed} onClick={() => patch({ hook: { ...state.hook, answer: 'yes' } })}>{state.hook.answer === 'yes' && <Check className="size-5"/>}Yes</Button>

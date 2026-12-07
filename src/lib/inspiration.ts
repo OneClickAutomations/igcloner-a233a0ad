@@ -53,8 +53,9 @@ export type ObjectCheck = { name: string; state: string; present: boolean | null
 export function missingActionObjects(objects: SceneDraft['objects'], checks: ObjectCheck[]) {
   return objects.filter(o => !checks.some(c => c.name.toLowerCase() === o.name.toLowerCase() && c.state.toLowerCase() === o.state.toLowerCase() && c.present === true));
 }
-export function assertAnimationReady(scene: { approved_at: string | null; still_path: string | null; revision: number; approved_revision: number | null; object_checks: ObjectCheck[]; action_objects: SceneDraft['objects'] }) {
+export function assertAnimationReady(scene: { approved_at: string | null; still_path: string | null; revision: number; approved_revision: number | null; object_checks: ObjectCheck[]; action_objects: SceneDraft['objects']; end_still_path?: string | null; end_approved_at?: string | null }) {
   if (!scene.still_path || !scene.approved_at || scene.approved_revision !== scene.revision) throw new Error('Approve the current still before animation.');
+  if (scene.end_still_path && !scene.end_approved_at) throw new Error('Approve the end still before animation.');
   if (missingActionObjects(scene.action_objects, scene.object_checks).length) throw new Error('The still has missing or unverified action objects.');
 }
 export const CUSTOMER_CREDIT_USD = STUDIO_PRICING.customerCreditUsd;

@@ -8,7 +8,7 @@ export const LOOK_FIELDS = ['ethnicity', 'ageRange', 'skinTone', 'facialFeatures
 
 /** Keeps every appearance detail (ethnicity, skin, hair, build, age, outfit). Removes only names, handles and requests for a specific person's identity. */
 export function safeLookText(text: string): string {
-  return text
+  return String(text ?? '')
     .replace(/\b(?:looks? (?:exactly |just )?like|resembling|likeness of|identical to|face of|identity of|named|called)\b[^.;\n]*/gi, '')
     .replace(/@[\w.]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
 }
@@ -25,7 +25,8 @@ export function sourceLookBrief(source: any, shotIndex = 0): LookBrief {
   return Object.fromEntries(LOOK_FIELDS.map(k => [k, safeLookText(value[k]) || 'unclear'])) as LookBrief;
 }
 export function writtenLook(brief: LookBrief): string {
-  return LOOK_FIELDS.map(k => `${k}: ${safeLookText(brief[k])}`).join('; ');
+  // Briefs saved before a field existed lack it; treat it as unclear instead of failing the generation.
+  return LOOK_FIELDS.map(k => `${k}: ${safeLookText(brief?.[k] ?? 'unclear')}`).join('; ');
 }
 export function characterSheetPrompt(brief: LookBrief, instructions: string, exactLikenessAllowed = false): string {
   return `Create ONE photoreal character sheet, exactly three equal-width panels arranged left to right with no gutters, text or labels. Left: clean front-facing head-and-shoulders portrait. Middle: full-body front view, head and feet visible. Right: full-body back view, head and feet visible. All three show the SAME ${exactLikenessAllowed ? '' : 'new original '}ADULT person, same skin shade (do not lighten), hair, build, clothing and accessories. Neutral plain studio background. Written casting brief: ${writtenLook(brief)}. Pigmentation is an original arrangement of visible light/dark patches, never an exact identifying pattern or a medical diagnosis. ${exactLikenessAllowed ? 'The owner confirmed they are this person or have their permission: keep the face true to the brief and any supplied reference.' : 'Create different, original facial features; do not imitate any real individual.'} Owner styling changes override conflicting brief fields BEFORE rendering all three panels: ${safeLookText(instructions) || 'none'}. Changes apply to every view. No props, brands, handles or watermarks.`;

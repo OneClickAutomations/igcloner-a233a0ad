@@ -207,25 +207,80 @@ export const animateInspirationScene = createServerFn({ method: 'POST' }).middle
     return { attemptId: c.attempt.id };
   });
 
-/** Free: turns one shot into two back-to-back clips (start→key moment, key moment→end) that the final video joins. */
+const FIRST_HALF = 'Play only the first half, ending on the key moment. ', SECOND_HALF = 'Continue from the key moment to the end. ', KEY_END = 'The key moment in the middle of this action: ';
+/** One shot becomes two back-to-back clips (start→key moment, key moment→end); the second starts on the first's end still. */
+async function splitSceneRow(db: any, userId: string, s: any): Promise<[number, number]> {
+  const halves = splitAtKeyMoment(s.duration);
+  if (!halves) throw new Error('This shot is too short for a key moment. Make it at least 6 seconds first.');
+  const { data: later } = await db.from('storyboard_scenes').select('id,scene_order').eq('project_id', s.project_id).eq('user_id', userId).gt('scene_order', s.scene_order).order('scene_order', { ascending: false });
+  for (const l of later ?? []) { const { error } = await db.from('storyboard_scenes').update({ scene_order: l.scene_order + 1 }).eq('id', l.id); if (error) throw new Error(error.message); }
+  const input = (s.scene_input ?? {}) as Record<string, any>;
+  const second = { ...input, duration: halves[1], action: `Continue from the key moment and finish: ${input.action ?? ''}`.slice(0, 800), startsFromPreviousEnd: true, keyMomentOriginal: { action: input.action ?? '' } };
+  const { error: insertError } = await db.from('storyboard_scenes').insert({ project_id: s.project_id, user_id: userId, scene_order: s.scene_order + 1, duration: halves[1], still_prompt: s.still_prompt, motion_prompt: `${SECOND_HALF}${s.motion_prompt}`, action_objects: s.action_objects, scene_input: second, object_checks: [], end_still_path: s.end_still_path ?? null, end_approved_at: s.end_approved_at ?? null });
+  if (insertError) throw new Error(insertError.message);
+  const first = { ...input, duration: halves[0], endState: `${KEY_END}${input.endState ?? ''}`.slice(0, 300), keyMomentEnd: true, keyMomentOriginal: { endState: input.endState ?? '' } };
+  const { error } = await db.from('storyboard_scenes').update({ duration: halves[0], scene_input: first, motion_prompt: `${FIRST_HALF}${s.motion_prompt}`, end_still_path: null, end_approved_at: null }).eq('id', s.id).eq('user_id', userId);
+  if (error) throw new Error(error.message);
+  return halves;
+}
+/** Free: adds a key-moment still to a shot by splitting it into two clips that the final video joins. */
 export const splitInspirationScene = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ sceneId: Id }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: s } = await context.supabase.from('storyboard_scenes').select('*').eq('id', data.sceneId).single();
     if (!s) throw new Error('Scene not found.');
-    const halves = splitAtKeyMoment(s.duration);
-    if (!halves) throw new Error('This shot is too short to split. Make it at least 6 seconds first.');
+    if ((s.scene_input as any)?.keyMomentEnd || (s.scene_input as any)?.startsFromPreviousEnd) throw new Error('This shot already has a key moment.');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { data: later } = await supabaseAdmin.from('storyboard_scenes').select('id,scene_order').eq('project_id', s.project_id).eq('user_id', context.userId).gt('scene_order', s.scene_order).order('scene_order', { ascending: false });
-    for (const l of later ?? []) { const { error } = await supabaseAdmin.from('storyboard_scenes').update({ scene_order: l.scene_order + 1 }).eq('id', l.id); if (error) throw new Error(error.message); }
-    const input = (s.scene_input ?? {}) as Record<string, any>;
-    const second = { ...input, duration: halves[1], action: `Continue from the key moment and finish: ${input.action ?? ''}`.slice(0, 800), startsFromPreviousEnd: true };
-    const { error: insertError } = await supabaseAdmin.from('storyboard_scenes').insert({ project_id: s.project_id, user_id: context.userId, scene_order: s.scene_order + 1, duration: halves[1], still_prompt: s.still_prompt, motion_prompt: `Continue from the key moment to the end. ${s.motion_prompt}`, action_objects: s.action_objects, scene_input: second, object_checks: [], end_still_path: (s as any).end_still_path ?? null });
-    if (insertError) throw new Error(insertError.message);
-    const first = { ...input, duration: halves[0], endState: `The key moment in the middle of this action: ${input.endState ?? ''}`.slice(0, 300), keyMomentEnd: true };
-    const { error } = await supabaseAdmin.from('storyboard_scenes').update({ duration: halves[0], scene_input: first, motion_prompt: `Play only the first half, ending on the key moment. ${s.motion_prompt}`, end_still_path: null }).eq('id', s.id).eq('user_id', context.userId);
+    return { seconds: await splitSceneRow(supabaseAdmin, context.userId, s) };
+  });
+
+/** Free: turns a key-moment pair back into one shot (start→end). The key-moment still and the second half's clips are dropped. */
+export const mergeInspirationScene = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ sceneId: Id }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: s } = await context.supabase.from('storyboard_scenes').select('*').eq('id', data.sceneId).eq('user_id', context.userId).single();
+    const input = (s?.scene_input ?? {}) as Record<string, any>;
+    if (!s || !input.keyMomentEnd) throw new Error('This shot has no key moment to remove.');
+    const { data: next } = await context.supabase.from('storyboard_scenes').select('*').eq('project_id', s.project_id).eq('scene_order', s.scene_order + 1).maybeSingle();
+    const nextInput = (next?.scene_input ?? {}) as Record<string, any>;
+    if (!next || !nextInput.startsFromPreviousEnd) throw new Error('The second half of this shot could not be found.');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { keyMomentEnd: _k, keyMomentOriginal: original, ...rest } = input;
+    const duration = s.duration + next.duration;
+    const merged = { ...rest, duration, endState: String(original?.endState ?? String(input.endState ?? '').replace(KEY_END, '')) };
+    const { error: gone } = await supabaseAdmin.from('storyboard_scenes').delete().eq('id', next.id).eq('user_id', context.userId);
+    if (gone) throw new Error('The second half is still being worked on. Wait for it to finish, then try again.');
+    const { error } = await supabaseAdmin.from('storyboard_scenes').update({ duration, scene_input: merged as any, motion_prompt: s.motion_prompt.replace(FIRST_HALF, ''), end_still_path: next.end_still_path, end_approved_at: next.end_approved_at }).eq('id', s.id).eq('user_id', context.userId);
     if (error) throw new Error(error.message);
-    return { seconds: halves };
+    const { data: later } = await supabaseAdmin.from('storyboard_scenes').select('id,scene_order').eq('project_id', s.project_id).eq('user_id', context.userId).gt('scene_order', s.scene_order).order('scene_order');
+    for (const l of later ?? []) await supabaseAdmin.from('storyboard_scenes').update({ scene_order: l.scene_order - 1 }).eq('id', l.id);
+    return { seconds: duration };
+  });
+
+/** Free: when the confirmed hook turns on one instant, the shot that holds it gets a key-moment still automatically. */
+export const applyKeyMoment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ projectId: Id, hook: z.string().max(2000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: scenes } = await context.supabase.from('storyboard_scenes').select('*').eq('project_id', data.projectId).eq('user_id', context.userId).order('scene_order');
+    if (!scenes?.length) return { applied: false, shot: -1 };
+    const { detectKeyMoment } = await import('./still-pairs');
+    const shot = detectKeyMoment(data.hook, scenes.map(s => { const i = (s.scene_input ?? {}) as Record<string, any>; return { text: [i.remakeAction, i.action, i.endState, s.motion_prompt].filter(Boolean).join(' '), duration: s.duration, split: Boolean(i.keyMomentEnd || i.startsFromPreviousEnd) }; }));
+    if (shot < 0) return { applied: false, shot };
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    await splitSceneRow(supabaseAdmin, context.userId, scenes[shot]);
+    return { applied: true, shot };
+  });
+
+/** Approves a shot's end still (or key-moment still). Free; the start still has its own approval. */
+export const approveInspirationEndStill = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ sceneId: Id }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: s } = await context.supabase.from('storyboard_scenes').select('id,end_still_path').eq('id', data.sceneId).eq('user_id', context.userId).single();
+    if (!s?.end_still_path) throw new Error('Make the end still first.');
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { error } = await supabaseAdmin.from('storyboard_scenes').update({ end_approved_at: new Date().toISOString() }).eq('id', s.id).eq('user_id', context.userId).eq('end_still_path', s.end_still_path);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 export const recoverInspirationClips = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])

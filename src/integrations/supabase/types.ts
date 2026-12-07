@@ -769,6 +769,63 @@ export type Database = {
           },
         ]
       }
+      film_audio_attempts: {
+        Row: {
+          billed: number
+          created_at: string
+          estimated_usd: number
+          failure_reason: string | null
+          id: string
+          input: NonNullable<Json>
+          kind: string
+          project_id: string
+          request_key: string
+          result: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          billed: number
+          created_at?: string
+          estimated_usd: number
+          failure_reason?: string | null
+          id?: string
+          input?: NonNullable<Json>
+          kind: string
+          project_id: string
+          request_key: string
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          billed?: number
+          created_at?: string
+          estimated_usd?: number
+          failure_reason?: string | null
+          id?: string
+          input?: NonNullable<Json>
+          kind?: string
+          project_id?: string
+          request_key?: string
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "film_audio_attempts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "video_inspiration_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       film_narration_attempts: {
         Row: {
           billed: number
@@ -1745,6 +1802,7 @@ export type Database = {
           approved_revision: number | null
           created_at: string
           duration: number
+          end_approved_at: string | null
           end_still_path: string | null
           id: string
           look_check: Json | null
@@ -1770,6 +1828,7 @@ export type Database = {
           approved_revision?: number | null
           created_at?: string
           duration?: number
+          end_approved_at?: string | null
           end_still_path?: string | null
           id?: string
           look_check?: Json | null
@@ -1794,6 +1853,7 @@ export type Database = {
           approved_revision?: number | null
           created_at?: string
           duration?: number
+          end_approved_at?: string | null
           end_still_path?: string | null
           id?: string
           look_check?: Json | null
@@ -2193,6 +2253,18 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_film_audio: {
+        Args: {
+          p_billed: number
+          p_input: Json
+          p_kind: string
+          p_project: string
+          p_request: string
+          p_usd: number
+          p_user: string
+        }
+        Returns: Json
+      }
       claim_film_narration: {
         Args: {
           p_billed: number
@@ -2254,6 +2326,10 @@ export type Database = {
       }
       fail_claimed_assembly_job: {
         Args: { p_job: string; p_reason: string }
+        Returns: undefined
+      }
+      fail_film_audio: {
+        Args: { p_attempt: string; p_reason: string }
         Returns: undefined
       }
       fail_film_narration: {
@@ -2334,6 +2410,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      sweep_film_audio: { Args: { p_user: string }; Returns: number }
       sweep_inspiration_stills: { Args: { p_user: string }; Returns: number }
       sweep_stale_analyses: { Args: { p_user_id?: string }; Returns: Json }
       sweep_stale_copy_runs: {

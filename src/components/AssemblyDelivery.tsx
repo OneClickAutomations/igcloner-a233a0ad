@@ -4,7 +4,7 @@ import { startJob, finishJob } from '@/lib/generation-jobs';
 import { useEffect,useState,useRef } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { Film,Download,Loader2,Mic,SlidersHorizontal } from 'lucide-react';
+import { Film,Download,Loader2,Mic } from 'lucide-react';
 import { ReviewCard } from './ReviewPostPrimitives';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -19,11 +19,13 @@ import type { getInspirationStudio } from '@/lib/inspiration.functions';
 import { AdvancedVoiceSettings } from './AdvancedVoiceSettings';
 import { VOICE_CATALOG } from '@/lib/voice-catalog';
 import { Switch } from './ui/switch';
-import { Select,SelectTrigger,SelectValue,SelectContent,SelectItem } from './ui/select';
 import { FilmShotReview } from './FilmShotReview';
 import { saveFilmReviewSettings,writeReviewNarration,getFilmVoicePreview } from '@/lib/film-review.functions';
 import { ACTION_COSTS } from '@/lib/credits';
+import { FilmSoundDesign, type SoundDesign } from './FilmSoundDesign';
 function DeliveryCard({wizard,title,icon,trailing,children}:React.ComponentProps<typeof ReviewCard>&{wizard:boolean}) {return wizard?<ReviewCard title={title} icon={icon} trailing={trailing}>{children}</ReviewCard>:<section className="border-b border-border pb-6"><h2 className="text-xl font-semibold">{title}</h2>{children}</section>;}
+const WizardSoundCard=({title,icon,children}:{title:string;icon:React.ComponentProps<typeof ReviewCard>['icon'];children:React.ReactNode})=><DeliveryCard wizard title={title} icon={icon}>{children}</DeliveryCard>;
+const PlainSoundCard=({title,icon,children}:{title:string;icon:React.ComponentProps<typeof ReviewCard>['icon'];children:React.ReactNode})=><DeliveryCard wizard={false} title={title} icon={icon}>{children}</DeliveryCard>;
 type Data=Awaited<ReturnType<typeof getInspirationStudio>>;
 export function AssemblyDelivery({section,data,busy,run,refresh,downloadClips,wizardDraft,onWizardDraft,speechMode='voiceover',wizard=false,direction,onEditStills}:{data:Data;busy:boolean;run:(fn:()=>Promise<unknown>)=>Promise<void>;refresh:()=>Promise<void>;downloadClips:()=>Promise<void>;wizardDraft?:Record<string,unknown>;onWizardDraft?:(draft:Record<string,unknown>)=>void;speechMode?:'voiceover'|'silent';wizard?:boolean;direction?:unknown;onEditStills:()=>void;section?:'sound'|'review'}) {
   wizardDraft=wizardDraft??(data.selected?.review_settings as Record<string,unknown>|undefined);
@@ -36,12 +38,13 @@ export function AssemblyDelivery({section,data,busy,run,refresh,downloadClips,wi
   const [scriptNotes,setScriptNotes]=useState(String(wizardDraft?.scriptNotes??'')),[mood,setMood]=useState(String(wizardDraft?.mood??'Warm'));
   const [review,setReview]=useState<Record<string,unknown>>((wizardDraft?.review as Record<string,unknown>)??{});
   const previewAudio=useRef<HTMLAudioElement|null>(null);
+  const [sound,setSound]=useState<SoundDesign>((wizardDraft?.sound as SoundDesign)??{});
   const initial=AssemblyOptions.safeParse(wizardDraft?.settings??{});
   const savedNarration=data.narration;
   const [voiceId,setVoiceId]=useState(String(wizardDraft?.voiceId??savedNarration?.voice_id??data.voiceRecommendation.voice.id));
   const voice=VOICE_CATALOG.find(v=>v.id===voiceId)??data.voiceRecommendation.voice;
   const [settings,setSettings]=useState<AssemblySettings>({...AssemblyOptions.parse(initial.success?initial.data:{}),...(speechMode==='voiceover'&&savedNarration?.result_path?{voiceoverPath:savedNarration.result_path,voiceoverDuration:Number(savedNarration.duration_seconds)}:{})}),[srt,setSrt]=useState(String(wizardDraft?.srt??(savedNarration?.captions?captionsToSrt(savedNarration.captions as {start:number;end:number;text:string}[],data.scenes.reduce((t,s)=>t+s.duration,0)):''))),[names,setNames]=useState<Record<string,string>>((wizardDraft?.names as Record<string,string>)??{});
-  useEffect(()=>{const next={settings,srt,names,voiceId,addVoice,addMusic,script,scriptNotes,mood,review};latestDraft.current=next;if(onWizardDraft&&JSON.stringify(next)!==JSON.stringify(wizardDraft))onWizardDraft(next);},[settings,srt,names,voiceId,addVoice,addMusic,script,scriptNotes,mood,review]);
+  useEffect(()=>{const next={settings,srt,names,voiceId,addVoice,addMusic,script,scriptNotes,mood,review,sound};latestDraft.current=next;if(onWizardDraft&&JSON.stringify(next)!==JSON.stringify(wizardDraft))onWizardDraft(next);},[settings,srt,names,voiceId,addVoice,addMusic,script,scriptNotes,mood,review,sound]);
   useEffect(()=>{
     if(!data.selected)return;
     const projectId=data.selected.id;
@@ -50,9 +53,10 @@ export function AssemblyDelivery({section,data,busy,run,refresh,downloadClips,wi
     const listener=(event:Event)=>{const detail=(event as CustomEvent<{tasks:Promise<unknown>[]}>) .detail;detail?.tasks.push(save());};
     window.addEventListener('creation-save',listener);
     return()=>{clearTimeout(timer);window.removeEventListener('creation-save',listener);};
-  },[data.selected?.id,settings,srt,names,voiceId,addVoice,addMusic,script,scriptNotes,mood,review]);
+  },[data.selected?.id,settings,srt,names,voiceId,addVoice,addMusic,script,scriptNotes,mood,review,sound]);
   useEffect(()=>()=>{previewAudio.current?.pause();},[]);
   const [confirmation,setConfirmation]=useState<{result:Awaited<ReturnType<typeof quoteAssembly>>;options:AssemblySettings;requestKey:string}|null>(null);
+  const SoundCard=wizard?WizardSoundCard:PlainSoundCard;
   const project=data.selected;const jobs=data.assemblies;const active=jobs.some(j=>['claimed','submitting','queued','fetching','rendering','saving'].includes(j.status));
   useEffect(()=>{if(!project)return;recover({data:{projectId:project.id}}).then(refresh).catch(()=>{});},[project?.id]);
   useEffect(()=>{if(!active||!project)return;const timer=setInterval(()=>recover({data:{projectId:project.id}}).then(refresh).catch(()=>{}),8000);return()=>clearInterval(timer);},[active,project?.id,recover]);
@@ -69,7 +73,7 @@ export function AssemblyDelivery({section,data,busy,run,refresh,downloadClips,wi
   };
   const completed=data.attempts.filter(a=>a.operation==='animate'&&a.status==='completed');
   const renderQuote=async()=>{
-    const options=AssemblyOptions.parse({...settings,...(!addVoice?{voiceoverPath:undefined,voiceoverDuration:undefined}:{}),...(!addMusic?{musicPath:undefined}:{}),captions:srt.trim()?parseSrt(srt):[]});
+    const options=AssemblyOptions.parse({...settings,...(!addVoice?{voiceoverPath:undefined,voiceoverDuration:undefined}:{}),...(!addMusic?{musicPath:undefined}:{}),...(sound.sfxOn===false?{sfx:[]}:{}),captions:srt.trim()?parseSrt(srt):[]});
     const result=await quote({data:{projectId:project.id,options}});setConfirmation({result,options,requestKey:crypto.randomUUID()});
   };
 
@@ -92,10 +96,7 @@ export function AssemblyDelivery({section,data,busy,run,refresh,downloadClips,wi
       <><Button className="mt-4" disabled={busy||active||!data.narrationConfigured||!script.trim()} onClick={()=>run(async()=>{const n=await gen.run({slot:"narration",title:"Your narration",stage:"Recording narration and timing captions…",expectedSeconds:45,doneLabel:"Your narration is ready",paid:true,long:true}, () => narrate({data:{projectId:project.id,requestKey:crypto.randomUUID(),regenerate:true,voiceId,script}}));setSettings(s=>({...s,voiceoverPath:n.result_path??undefined,voiceoverDuration:Number(n.duration_seconds)}));setSrt(captionsToSrt(n.captions as {start:number;end:number;text:string}[],data.scenes.reduce((t,s)=>t+s.duration,0)));setNames(s=>({...s,voiceover:`${voice.name} · ElevenLabs · speech-timed captions`}));await refresh();})}>{!script.trim()?'Write a script first':settings.voiceoverPath?'Regenerate narration':'Generate narration'} + captions · {STUDIO_PRICING.video.narrationCredits} video credit{STUDIO_PRICING.video.narrationCredits===1?'':'s'}</Button>{gen.ring('narration')}</>
       </>}
     </DeliveryCard>
-    <DeliveryCard wizard={wizard} title="Music" icon={SlidersHorizontal}>
-      <label className="mt-4 flex items-center gap-3 font-medium"><Switch aria-label="Add music" checked={addMusic} onCheckedChange={setAddMusic}/>Add music</label>
-      {addMusic&&<div className="mt-4 space-y-4"><p className="text-sm text-status-warning">Music library unavailable. Upload music you have permission to use below; otherwise the video renders without music.</p><label className="block text-sm font-medium">Music mood<Select value={mood} onValueChange={setMood}><SelectTrigger aria-label="Music mood" className="mt-2"><SelectValue/></SelectTrigger><SelectContent>{['Warm','Energetic','Calm','Dramatic','Ambient'].map(m=><SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent></Select></label><label className="block text-sm font-medium">Music volume · {Math.round(settings.musicVolume*100)}%<Input aria-label="Music volume" type="range" min="0" max="100" value={Math.round(settings.musicVolume*100)} onChange={e=>setSettings(s=>({...s,musicVolume:Number(e.target.value)/100}))}/></label><p className="text-sm text-muted-foreground">Music automatically lowers while narration plays. Mood is saved as your preference; it does not generate music.</p></div>}
-    </DeliveryCard>
+    <FilmSoundDesign projectId={project.id} analysis={data.sourceAnalysis} hook={String((direction as {instructions?:string}|undefined)?.instructions??'')} videoSeconds={data.scenes.reduce((t,s)=>t+s.duration,0)} busy={busy} run={run} addMusic={addMusic} setAddMusic={setAddMusic} hasVoice={addVoice&&Boolean(settings.voiceoverPath)} settings={settings} setSettings={setSettings} setMusicName={name=>setNames(n=>({...n,music:name}))} value={sound} onChange={setSound} Card={SoundCard}/>
 </div>
     <div className={section==='sound'?'hidden':undefined}><DeliveryCard wizard={wizard} title={data.assemblyConfigured?'Put your video together':'Assembly not configured yet'} icon={Film} trailing={wizard?<span data-state={jobs.some(j=>j.status==='completed')?'done':jobs.some(j=>j.failure_reason)?'warning':undefined} className="wizard-score">{active?'In progress':jobs.some(j=>j.status==='completed')?'Done':jobs.some(j=>j.failure_reason)?'Needs attention':'Not started'}</span>:undefined}>
       <div className="mt-5 grid gap-5 sm:grid-cols-3">{(['voiceover','music','logo'] as const).map(kind=><label key={kind} className="text-sm capitalize">{kind==='voiceover'?'Voiceover audio':kind==='music'?'Licensed background music':'Logo'}<Input type="file" className="mt-2" aria-label={`Assembly ${kind}`} accept={kind==='logo'?'image/png,image/jpeg,image/webp':'audio/mpeg,audio/wav,audio/mp4'} disabled={busy||active} onChange={e=>{const file=e.target.files?.[0];if(file)run(()=>uploadFile(file,kind));}}/>{names[kind]&&<span className="mt-2 block break-words text-xs text-muted-foreground">{names[kind]}</span>}{settings[`${kind}Path`]&&<Button size="sm" variant="ghost" onClick={()=>{setSettings(old=>({...old,[`${kind}Path`]:undefined,...(kind==='voiceover'?{voiceoverDuration:undefined}:{})}));setNames(old=>({...old,[kind]:''}));}}>Remove</Button>}</label>)}</div>

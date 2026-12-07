@@ -8,6 +8,8 @@ export const AssemblyOptions = z.object({
   logoPath: z.string().max(500).optional(), logoStart: z.number().nonnegative().default(0), logoEnd: z.number().positive().optional(),
   transition: z.enum(['none', 'fade']).default('none'),
   musicVolume:z.number().min(0).max(1).default(0.35),
+  /** Generated sound effects, each at its own time; volume already loudness-matched. */
+  sfx:z.array(z.object({path:z.string().max(500),start:z.number().nonnegative(),duration:z.number().positive().max(22),volume:z.number().min(0).max(1).default(1)})).max(12).default([]),
 });
 export type AssemblySettings = z.infer<typeof AssemblyOptions>;
 export type AssemblyClip = { sceneId: string; attemptId: string; path: string; duration: number; revision: number };
@@ -45,7 +47,7 @@ export function parseSrt(text: string) {
     return Caption.parse({ start:time(match[1]),end:time(match[2]),text:lines.join(' ') });
   });
 }
-export function buildAssemblyTimeline(clips: (AssemblyClip & { url: string })[], settings: AssemblySettings, media: { voiceover?: string; music?: string; logo?: string; captions?: string }) {
+export function buildAssemblyTimeline(clips: (AssemblyClip & { url: string })[], settings: AssemblySettings, media: { voiceover?: string; music?: string; logo?: string; captions?: string; sfx?: string[] }) {
   if (!clips.length) throw new Error('No approved clips.');
   const duration = clips.reduce((n,c) => n+c.duration,0); renderQuote(duration); validateCaptions(settings.captions,duration);
   const voiceDuration = Math.min(settings.voiceoverDuration ?? duration,duration);
@@ -53,6 +55,11 @@ export function buildAssemblyTimeline(clips: (AssemblyClip & { url: string })[],
   if (media.captions) tracks.push({ clips:[{ asset:{ type:'rich-caption',src:media.captions,font:{ family:ASSEMBLY_STYLE.font,size:40,color:ASSEMBLY_STYLE.foreground },background:{color:ASSEMBLY_STYLE.background,opacity:0.65,wrap:true,padding:12}},start:0,length:duration,position:'bottom',offset:{x:0,y:0.12},scale:0.9 }] });
   if (media.logo) { const end=settings.logoEnd ?? duration; if (end<=settings.logoStart || end>duration) throw new Error('Logo timing must be inside the video.'); tracks.push({clips:[{asset:{type:'image',src:media.logo},start:settings.logoStart,length:end-settings.logoStart,scale:0.16,position:'topRight',offset:{x:-0.04,y:-0.04}}]}); }
   if (media.voiceover) tracks.push({clips:[{asset:{type:'audio',src:media.voiceover,volume:1},start:0,length:voiceDuration}]});
+  // Each sound effect sits on its own track at its chosen second, so overlapping effects never cut each other off.
+  (settings.sfx ?? []).forEach((fx, i) => {
+    const src = media.sfx?.[i]; if (!src || fx.start >= duration) return;
+    tracks.push({clips:[{asset:{type:'audio',src,volume:fx.volume},start:fx.start,length:Math.min(fx.duration,duration-fx.start)}]});
+  });
   if (media.music) {
     // Known voiceover interval drives deterministic ducking; no unverified speech detector.
     const level=settings.musicVolume,duck=Math.min(0.12,level*0.12/0.35);

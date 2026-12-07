@@ -13,7 +13,7 @@ export const Route = createFileRoute('/api/public/inspiration-still')({
     const client = createClient(url, pub, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: auth } = await client.auth.getUser(token);
     if (!auth.user) return Response.json({ message: 'Sign in required.' }, { status: 401 });
-    const input = z.object({ sceneId: z.string().uuid(), requestKey: z.string().uuid(), revision: z.number().int(), confirmedCredits: z.number().int(), stream: z.boolean().default(true), frame: z.enum(['first','last']).default('first') }).safeParse(await request.json());
+    const input = z.object({ sceneId: z.string().uuid(), requestKey: z.string().uuid(), revision: z.number().int(), confirmedCredits: z.number().int(), stream: z.boolean().default(true), frame: z.enum(['first','last']).default('first'), note: z.string().trim().max(500).optional() }).safeParse(await request.json());
     if (!input.success) return Response.json({ message: 'Invalid still request.' }, { status: 400 });
     const { STUDIO_PRICING } = await import('@/lib/studio-pricing');
     const usd = STUDIO_PRICING.workspaceCreditUsd; const cost = STUDIO_PRICING.stillWorkspaceCredits;
@@ -65,6 +65,11 @@ export const Route = createFileRoute('/api/public/inspiration-still')({
       const images: { kind: 'source' | 'continuity' | 'character' | 'product' | 'setting' | 'logo'; blob: Blob; filename: string }[] = [];
       if (guideImage) images.push({ kind: 'source', blob: guideImage, filename: 'source-action-guide.jpg' });
       if (continuityImage) images.push({ kind: 'continuity', blob: continuityImage, filename: 'generated-continuity.png' });
+      // The end still is drawn from this shot's own start still, so the person, outfit and setting match exactly.
+      if (frame === 'last' && scene.still_path && scene.still_path !== continuityPath && scene.still_path.startsWith(`${auth.user.id}/`)) {
+        const { data: startImage } = await supabaseAdmin.storage.from('video-inspiration').download(scene.still_path);
+        if (startImage && startImage.size <= 10 * 1024 * 1024) images.push({ kind: 'continuity', blob: startImage, filename: 'this-shot-start-still.png' });
+      }
       const loadedRefs = await Promise.all(safeRefs.map(async r => {
         const { data: im } = await supabaseAdmin.storage.from('video-inspiration').download(r.storage_path);
         if (!im || im.size > 10 * 1024 * 1024) throw new Error('Reference unavailable or too large.');
@@ -72,7 +77,9 @@ export const Route = createFileRoute('/api/public/inspiration-still')({
       }));
       images.push(...loadedRefs);
       const roles = images.map((im, i) => ({ kind: im.kind, image: i + 1 }));
-      const prompt = exact && guideImage ? exactClonePrompt(scene, roles, frame) : visualStillPrompt(scene, brief as any, roles, frame, likeness);
+      const { safeLookText } = await import('@/lib/look-brief');
+      const basePrompt = exact && guideImage ? exactClonePrompt(scene, roles, frame) : visualStillPrompt(scene, brief as any, roles, frame, likeness);
+      const prompt = input.data.note ? `${basePrompt} Change for this picture only (keep everything else the same): ${safeLookText(input.data.note)}.` : basePrompt;
       await supabaseAdmin.from('scene_attempts').update({ frame, prompt_snapshot: prompt }).eq('id', claim.attempt.id);
       let upstream: Response;
       if (images.length) {
