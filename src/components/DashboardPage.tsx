@@ -466,15 +466,17 @@ function DashboardPageInner() {
 
 
         <div className="relative mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">
-          <div className="mb-5 flex flex-wrap items-center gap-3">
+          <div className="mb-5 flex items-center gap-3">
             <span className="dashboard-heading-icon"><BarChart3 className="h-5 w-5" /></span>
             <div><h2 className="text-xl font-bold">Home</h2><p className="text-sm text-muted-foreground">Welcome back{firstName ? `, ${firstName}` : ""}</p></div>
-            {showGetApp && <Button asChild variant="link" className="ml-auto shrink-0 gap-2 px-0">
+            <div className="ml-auto flex shrink-0 flex-col-reverse items-end gap-2 sm:flex-row sm:items-center">
+            {showGetApp && <Button asChild variant="link" className="shrink-0 gap-2 px-0">
               <Link to="/get-app" search={{ manual: true }}><Smartphone className="h-4 w-4" />Get the App</Link>
             </Button>}
-            <Button asChild size="sm" className={`${showGetApp ? '' : 'ml-auto'} shrink-0 gap-2 px-4`}>
+            <Button asChild size="sm" className="shrink-0 gap-2 px-4">
               <Link to="/create"><Wand2 className="size-4" />Create</Link>
             </Button>
+            </div>
           </div>
           <header className="dashboard-hero">
             <div className="dashboard-hero-copy">
