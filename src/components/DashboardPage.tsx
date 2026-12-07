@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { OnboardingDialog } from "@/components/OnboardingDialog";
-import { getRouteApi, useNavigate } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { proxiedImg } from "@/lib/img-proxy";
@@ -29,6 +29,7 @@ import {
   Instagram,
   ArrowRight,
   Loader2,
+  Smartphone,
 } from "lucide-react";
 import { saveCreationDraft } from "@/lib/creation-drafts.functions";
 import { EMPTY_CREATION } from "@/lib/creation-draft";
@@ -447,9 +448,12 @@ function DashboardPageInner() {
 
 
         <div className="relative mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:py-8">
-          <div className="mb-5 flex items-center gap-3">
+          <div className="mb-5 flex flex-wrap items-center gap-3">
             <span className="dashboard-heading-icon"><BarChart3 className="h-5 w-5" /></span>
             <div><h2 className="text-xl font-bold">Dashboard</h2><p className="text-sm text-muted-foreground">Welcome back{firstName ? `, ${firstName}` : ""}</p></div>
+            <Button asChild variant="link" className="ml-auto shrink-0 gap-2 px-0">
+              <Link to="/get-app" search={{ manual: true }}><Smartphone className="h-4 w-4" />Get the App</Link>
+            </Button>
           </div>
           <header className="dashboard-hero">
             <div className="dashboard-hero-copy">

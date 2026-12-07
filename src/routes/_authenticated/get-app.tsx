@@ -3,9 +3,13 @@ import { hasPendingSourceUrl } from "@/lib/pending-source-url";
 import { useEffect, useState } from "react";
 import { Share, PlusSquare, Download, Check, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { APP_INSTALL_DISMISSED_KEY, dismissAppInstall, shouldSkipAppInstall } from "@/lib/app-install";
 
 export const Route = createFileRoute("/_authenticated/get-app")({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>): { manual?: boolean } => (
+    search["manual"] === true || search["manual"] === "true" ? { manual: true } : {}
+  ),
   head: () => ({
     meta: [
       { title: "Get the IG Cloner app" },
@@ -20,36 +24,41 @@ export const Route = createFileRoute("/_authenticated/get-app")({
   component: GetAppPage,
 });
 
-const KEY = "igc-get-app-dismissed";
 type Deferred = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
 function GetAppPage() {
   const navigate = useNavigate();
+  const { manual } = Route.useSearch();
   const [platform, setPlatform] = useState<"ios" | "android" | "desktop" | null>(null);
   const [deferred, setDeferred] = useState<Deferred | null>(null);
   const [installed, setInstalled] = useState(false);
   const [dontShow, setDontShow] = useState(false);
-  const go = () => { try { if (dontShow || installed) localStorage.setItem(KEY, "1"); } catch {} navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true }); };
+  const rememberDismissal = () => { try { dismissAppInstall(localStorage); } catch {} };
+  const go = () => { rememberDismissal(); navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true }); };
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (standalone || localStorage.getItem(KEY)) { navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true }); return; }
+    let dismissed = false;
+    try { dismissed = Boolean(localStorage.getItem(APP_INSTALL_DISMISSED_KEY)); } catch {}
+    if (standalone) rememberDismissal();
+    if (shouldSkipAppInstall(manual === true, standalone, dismissed)) { navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true }); return; }
+    setInstalled(standalone);
     const ua = navigator.userAgent;
     const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
     setPlatform(ios ? "ios" : /Android/.test(ua) ? "android" : "desktop");
     const onPrompt = (e: Event) => { e.preventDefault(); setDeferred(e as Deferred); };
-    const onInstalled = () => { setInstalled(true); try { localStorage.setItem(KEY, "1"); } catch {} };
+    const onInstalled = () => { setInstalled(true); rememberDismissal(); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
-  }, [navigate]);
+  }, [navigate, manual]);
 
   const install = async () => {
     if (!deferred) return;
     await deferred.prompt();
     const { outcome } = await deferred.userChoice;
     setDeferred(null);
-    if (outcome === "accepted") { setInstalled(true); try { localStorage.setItem(KEY, "1"); } catch {} }
+    if (outcome === "accepted") { setInstalled(true); rememberDismissal(); }
   };
 
   if (!platform) return null;
@@ -80,7 +89,7 @@ function GetAppPage() {
       </div>
 
       <label className="mt-6 flex cursor-pointer items-center gap-3 text-base text-foreground">
-        <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow(e.target.checked)} className="h-5 w-5 accent-primary" />
+        <input type="checkbox" checked={dontShow} onChange={(e) => { setDontShow(e.target.checked); if (e.target.checked) rememberDismissal(); }} className="h-5 w-5 accent-primary" />
         Don't show this again
       </label>
       <Button variant="ghost" onClick={go} className="mt-3 rounded-full">{installed ? "Continue to dashboard" : "Skip for now"}</Button>
