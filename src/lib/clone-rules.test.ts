@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  RIGHTS_STATEMENT_VERSION, assertRightsConfirmed, requiresRights, modeAvailability, compareText, gateCheck,
+  RIGHTS_STATEMENT_VERSION, LIKENESS_STATEMENT_VERSION, exactLikenessAllowed, assertRightsConfirmed, requiresRights, modeAvailability, compareText, gateCheck,
   nextGateAction, pickBestAttempt, slidesToRegenerate, openAiSizeFor,
 } from "@/lib/clone-rules";
 import { CLONE_LABEL, CLONE_METHODS, cloneModeLabel } from "@/lib/clone-modes";
@@ -87,4 +87,17 @@ describe("mode labels", () => {
 
 describe("sizing", () => {
   it("keeps the NASA 1680x960 aspect exactly", () => { expect(openAiSizeFor(1680, 960)).toBe("1680x960"); });
+});
+
+describe("exact likeness consent", () => {
+  const on = { mode: "LIKENESS", statement_version: LIKENESS_STATEMENT_VERSION, confirmed_at: "2026-12-07T06:00:00Z" };
+  it("uses a new face unless the owner confirmed it is them or they have permission", () => {
+    expect(exactLikenessAllowed([])).toBe(false);
+    expect(exactLikenessAllowed([{ ...on, mode: "A0" }])).toBe(false);
+    expect(exactLikenessAllowed([on])).toBe(true);
+  });
+  it("goes back to a new face when the owner later picks it, or the statement is outdated", () => {
+    expect(exactLikenessAllowed([on, { ...on, mode: "LIKENESS_OFF", confirmed_at: "2026-12-07T07:00:00Z" }])).toBe(false);
+    expect(exactLikenessAllowed([{ ...on, statement_version: "old" }])).toBe(false);
+  });
 });

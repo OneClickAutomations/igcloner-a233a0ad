@@ -37,13 +37,13 @@ function changes(scene: Scene): string {
     .filter(v => typeof v === 'string' && v.trim()).map(v => safeLookText(v)).join('; ');
 }
 
-export function visualStillPrompt(scene: Scene, brief: LookBrief, references: VisualReference[], frame: 'first' | 'last'): string {
+export function visualStillPrompt(scene: Scene, brief: LookBrief, references: VisualReference[], frame: 'first' | 'last', exactLikenessAllowed = false): string {
   const anchor = visualAnchor(scene);
   const source = references.find(r => r.kind === 'source');
   const continuity = references.find(r => r.kind === 'continuity');
   const pose = frame === 'first' ? anchor.opening : anchor.ending;
   const base = source
-    ? `Transform image ${source.image} into an original photoreal production. Retain subject type, scale, proportions, action setup, pose, equipment geometry, camera, lighting and environment dynamics. For people, create different facial features, not a different physique.`
+    ? `Transform image ${source.image} into an original photoreal production. Retain subject type, scale, proportions, action setup, pose, equipment geometry, camera, lighting and environment dynamics. For people, keep the same apparent ethnicity, skin tone, build, hair, age range, makeup, outfit and accessories; ${exactLikenessAllowed ? 'the owner confirmed permission, so keep the same face too' : 'create different facial features, not a different physique'}.`
     : `Create a photoreal 9:16 scene. Action setup: ${anchor.action}. ${pose}. Environment: ${anchor.environment}. Camera: ${anchor.camera}. ${writtenLook(brief).replace(/\b\w+: unclear;?\s*/g, '')}`;
   const roles = references.filter(r => r.kind !== 'source').map(r => r.kind === 'continuity'
     ? `Image ${r.image}: keep this generated subject's appearance, colours, proportions and materials; use the target scene's pose and layout.`

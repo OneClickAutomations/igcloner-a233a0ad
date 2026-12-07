@@ -13,7 +13,7 @@ export function observedVideoChanges(source: any): VideoChange[] {
   const product = extract(/(?:bottle|knife|dagger|phone|cup|box|product)\b[^.,]*/i, 'None observed');
   const tone = dna.videoVisualDNA?.paceAndEnergy ?? video.audio?.energy ?? dna.captionDNA?.tone ?? 'Source-matched energy';
   return [
-    {key:'person',label:'Person',source:person,recommended:'New original person; similar performance energy',options:['New original person; similar performance energy','Woman performer','Man performer','Different presenter','Use my person reference'],identity:true},
+    {key:'person',label:'Person',source:person,recommended:'Same look as the source, new face',options:['Same look as the source, new face','Woman performer','Man performer','Different presenter','Use my person reference'],identity:true},
     {key:'clothing',label:'Clothing',source:clothing,recommended:clothing,options:[clothing,'Black activewear','Casual everyday clothes','Business clothing','Use clothing from my reference']},
     {key:'setting',label:'Setting',source:setting,recommended:setting,options:[setting,'Gym','Outdoor garden','Clean studio','Home interior']},
     {key:'action',label:'Action',source:String(action),recommended:String(action),options:[String(action),'Keep the source action','Demonstrate my product','Show the result first','Explain directly to camera']},
@@ -21,6 +21,6 @@ export function observedVideoChanges(source: any): VideoChange[] {
     {key:'tone',label:'Tone',source:String(tone),recommended:String(tone),options:[String(tone),'Energetic','Calm and natural','Confident','Playful']},
   ];
 }
-export function videoChangeBrief(rows: VideoChange[], values: Record<string,string>) {
-  return rows.map(r=>`${r.label}: ${values[r.key] || r.recommended}${r.identity?' (casting intent only; actual identity from reference pixels, never source likeness)':''}`).join('\n');
+export function videoChangeBrief(rows: VideoChange[], values: Record<string,string>, exactLikenessAllowed = false) {
+  return rows.map(r=>`${r.label}: ${values[r.key] || r.recommended}${r.identity?(exactLikenessAllowed ? ' (owner confirmed likeness: same person, same face)' : ' (match the full look — ethnicity, skin tone, build, hair, age range, outfit; new original face)'):''}`).join('\n');
 }

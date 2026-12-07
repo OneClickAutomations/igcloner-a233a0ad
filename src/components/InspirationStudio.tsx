@@ -191,7 +191,7 @@ export function InspirationStudio({ projectId, wizardStage, wizardBrief = '', wi
   useEffect(() => { if (!liveAnim && completed.length) finishJob(`animate-${projectId}`, true, { resultSelector: '#make-scenes' }); }, [liveAnim, completed.length]);
   return <div className={wizardStage ? "wizard-production space-y-6" : "mx-auto max-w-7xl px-4 py-8 sm:px-8"}>
     {!wizardStage && <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
-      <div><div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground"><Film className="size-4"/> Production / Structure-only inspiration</div><h1 className="text-3xl font-bold">Video Inspiration Studio</h1><p className="mt-2 text-sm text-muted-foreground">New subjects, settings and words. Never copy a real person’s likeness.</p></div>
+      <div><div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground"><Film className="size-4"/> Production / Structure-only inspiration</div><h1 className="text-3xl font-bold">Video Inspiration Studio</h1><p className="mt-2 text-sm text-muted-foreground">We match the look and the moves. The face is new unless it’s you or you have permission.</p></div>
       <Button onClick={() => navigate({to:'/app',search:{format:'film'}})}><Plus className="size-4"/> New video</Button>
     </div>}
     {!wizardStage && <div className="flex flex-wrap items-center justify-between gap-4 py-5">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LookBrief, allowedStudioReference, characterSheetPrompt, sourceLookBrief, textOnlyStillPrompt, continuityStillPath, stillContinuityPrompt } from './look-brief';
+import { LookBrief, allowedStudioReference, characterSheetPrompt, lookRule, safeLookText, sourceLookBrief, textOnlyStillPrompt, continuityStillPath, stillContinuityPrompt } from './look-brief';
 import { stripIdentity } from './inspiration';
 import { prefillRemixScenes, faithfulDirection } from './remix-directions';
 
@@ -10,10 +10,20 @@ describe('text-only look matching', () => {
     const text = stripIdentity('deep brown skin; visible light pigmentation patches; blond dreadlocks; muscular curvy build; red bikini');
     for (const value of ['deep brown skin','pigmentation patches','blond dreadlocks','muscular curvy build','red bikini']) expect(text).toContain(value);
   });
-  it('removes named likeness, race and facial descriptions', () => {
-    const text = stripIdentity('Looks like Jane Smith. Asian ethnicity. Oval face shape. Deep brown skin.');
-    expect(text).not.toMatch(/Jane Smith|Asian|ethnicity|oval face/i);
-    expect(text).toContain('Deep brown skin');
+  it('keeps race, hair, build and outfit and removes only names, handles and identity requests', () => {
+    const text = stripIdentity('Black woman in her 30s, deep brown skin, long blond dreadlocks, heavy curvy build, red bikini, gold hoops. Looks like Jane Smith. Face of Jane Smith. Identical to Jane Smith. Follow @jane.smith for more');
+    for (const kept of ['Black woman', 'in her 30s', 'deep brown skin', 'long blond dreadlocks', 'heavy curvy build', 'red bikini', 'gold hoops']) expect(text).toContain(kept);
+    expect(text).not.toMatch(/Jane Smith|@jane|looks like|face of|identical to/i);
+  });
+  it('keeps ethnicity and facial wording in a look brief', () => {
+    expect(safeLookText('Asian ethnicity, oval face shape, 25-year-old')).toBe('Asian ethnicity, oval face shape, 25-year-old');
+  });
+  it('asks for a new face by default and the same face only with consent', () => {
+    expect(lookRule()).toContain('new original face');
+    expect(lookRule(true)).toContain('match their face too');
+    expect(lookRule(true)).not.toContain('new original face');
+    for (const rule of [lookRule(), lookRule(true)]) { expect(rule).toContain('ethnicity, skin tone, build, hair, age range, makeup, outfit, accessories'); expect(rule).toContain('name or handle'); }
+    expect(characterSheetPrompt(brief, '', true)).not.toContain('different, original facial features');
   });
   it('keeps verified opening pose instead of inventing a deadlift pose', () => {
     const scene = prefillRemixScenes(source, faithfulDirection(source), '', [], 'silent')[0];

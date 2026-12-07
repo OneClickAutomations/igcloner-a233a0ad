@@ -22,6 +22,20 @@ export function assertRightsConfirmed(mode: string, analysisId: string | null | 
   if (!ok) throw new Error("RIGHTS_REQUIRED: Confirm you own this content or have the owner's permission before using its media.");
 }
 
+// ── Exact likeness (consent-gated) ──────────────────────────────────
+export const LIKENESS_MODE = "LIKENESS";
+export const LIKENESS_OFF_MODE = "LIKENESS_OFF";
+export const LIKENESS_STATEMENT_VERSION = "2026-12-07.v1";
+export const LIKENESS_STATEMENT = "I am the person in this video, or I have their permission to recreate their likeness.";
+export const LIKENESS_OFF_STATEMENT = "Same look, new face.";
+export interface LikenessRow { mode: string; statement_version: string; confirmed_at: string }
+/** The latest recorded choice wins; with no record the face is always new. */
+export function exactLikenessAllowed(rows: LikenessRow[]): boolean {
+  const latest = rows.filter((r) => r.mode === LIKENESS_MODE || r.mode === LIKENESS_OFF_MODE)
+    .sort((a, b) => Date.parse(b.confirmed_at) - Date.parse(a.confirmed_at))[0];
+  return latest?.mode === LIKENESS_MODE && latest.statement_version === LIKENESS_STATEMENT_VERSION;
+}
+
 // ── Availability ────────────────────────────────────────────────────
 export interface StoredRef { index: number; kind: "image" | "video"; path: string; variant?: "hd" | "sd" }
 export interface AvailabilityInput {

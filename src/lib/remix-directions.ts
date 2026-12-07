@@ -51,7 +51,7 @@ export function startingDirections(source: any): Direction[] {
   ];
 }
 /** One editable scene per saved shot; preserve source timing separately from provider-supported clip timing. */
-export function prefillRemixScenes(source: any, direction: Direction, instructions: string, referenceIds: string[], speech: 'voiceover'|'silent'): (SceneDraft & { sourceStart: number; sourceEnd: number; sourceTimingNote: string })[] {
+export function prefillRemixScenes(source: any, direction: Direction, instructions: string, referenceIds: string[], speech: 'voiceover'|'silent', exactLikenessAllowed = false): (SceneDraft & { sourceStart: number; sourceEnd: number; sourceTimingNote: string })[] {
   const shots = sourceShots(source);
   const customSetting = instructions.match(/\b(?:in|at|use)\s+(?:a |an |the )?([^.;\n]*?\b(?:workshop|studio|garden|gym|kitchen|office|beach|park|classroom|store))\b/i)?.[1];
   const customObject = instructions.match(/\band\s+(?:a |an |the )?([^,;.\n]+?)(?=;|,|\.|$)/i)?.[1];
@@ -61,8 +61,8 @@ export function prefillRemixScenes(source: any, direction: Direction, instructio
       const start = Number(shot.start ?? 0), end = Number(shot.end ?? start + 8), duration = supportedShotDuration(end - start);
       const refs = (source?.evidence?.remakeRefs ?? {}) as any;
       const brief = sourceLookBrief(source, i);
-      const scene = faithfulScene({...shot, openingPose: brief.openingPose !== 'unclear' ? brief.openingPose : shot.openingPose}, { appearance: refs.appearance, keyframes: (refs.keyframes ?? []).filter((k: any) => k.shot === i), edits: direction.edits, hasCharacterRef: referenceIds.length > 0, duration, pacing: video.pacing, audio: shot.audioSummary ?? video.audio?.description, speech });
-      const notes = instructions.trim() ? `\nOwner notes (new original person, never source likeness): ${cleanOnScreenText(instructions) && instructions.trim()}` : '';
+      const scene = faithfulScene({...shot, openingPose: brief.openingPose !== 'unclear' ? brief.openingPose : shot.openingPose}, { appearance: refs.appearance, keyframes: (refs.keyframes ?? []).filter((k: any) => k.shot === i), edits: direction.edits, hasCharacterRef: referenceIds.length > 0, duration, pacing: video.pacing, audio: shot.audioSummary ?? video.audio?.description, speech, exactLikenessAllowed });
+      const notes = instructions.trim() ? `\nOwner notes: ${cleanOnScreenText(instructions) && instructions.trim()}` : '';
       return { ...scene, lookBrief: brief, openingPose: brief.openingPose, stillPrompt: `${scene.stillPrompt}${notes}`.slice(0, 5000), motionPrompt: `${scene.motionPrompt}${notes}`.slice(0, 5000), referenceIds, voiceover: '', sourceStart: start, sourceEnd: end,
         remakeEdits: direction.edits ?? {}, sourceTimingNote: end - start === duration ? 'Source shot timing retained' : `Source shot ${Math.round((end - start) * 10) / 10}s; clip ${duration}s (supported 4/6/8s length), beats scaled to fit` };
     });
@@ -86,7 +86,7 @@ export function prefillRemixScenes(source: any, direction: Direction, instructio
       onScreenText: cleanOnScreenText(planned?.onScreenText ?? '').slice(0,200),
     });
     const prompts = buildScenePrompts({ ...base, stillPrompt: undefined, motionPrompt: undefined });
-    const notes = instructions.trim() ? `\nAdditional owner direction (create original content; never source likeness): ${stripIdentity(instructions)}` : '';
+    const notes = instructions.trim() ? `\nAdditional owner direction: ${stripIdentity(instructions)}` : '';
     return { ...base, stillPrompt: `${prompts.stillPrompt}${notes}`, motionPrompt: `${prompts.motionPrompt}${notes}`, sourceStart:start,sourceEnd:end,sourceTimingNote: end-start===duration ? 'Source shot timing retained' : `Source shot ${Math.round((end-start)*10)/10}s; clip ${duration}s (supported 4/6/8s length)` };
   });
 }

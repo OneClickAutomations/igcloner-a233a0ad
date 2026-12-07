@@ -133,7 +133,7 @@ export function CopyModePicker({ analysisId, value, onChange, preferences, onCre
           </Button>
         </div>
       ) : (
-        <p className="mt-3 text-sm text-muted-foreground">We never copy a real person's face, logos or music you don't own.</p>
+        <p className="mt-3 text-sm text-muted-foreground">We match the look and the moves. The face is new unless it's you or you have permission.</p>
       )}
     </div>
   );

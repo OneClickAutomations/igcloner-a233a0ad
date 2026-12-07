@@ -242,10 +242,12 @@ export const writeInspirationStoryboard = createServerFn({ method: 'POST' }).mid
     await debitCredits(userId, cost, 'debit_storyboard' as any, 'video_inspiration_project', p.id, attempt);
     try {
       const { copyJson } = await import('./copy-engine.server');
+      const { likenessAllowed } = await import('./clone-copy.functions'); const { lookRule } = await import('./look-brief');
+      const likeness = await likenessAllowed(supabase, userId, a.id);
       const ev = a.evidence as any; const dna = a.dna_analysis as any;
       const source = JSON.stringify({ format: a.post_type, blueprint: dna?.blueprint ?? null, verification:ev?.videoVerification??null, shots: ev?.video?.shots ?? ev?.shots ?? ev?.shot_timeline ?? ev?.timeline ?? null, pacing: ev?.video?.pacing ?? dna?.pacing ?? null, hook: dna?.hookBreakdown ?? dna?.hook ?? null, transcript: a.transcript?.slice(0, 2000) ?? null }).slice(0, 14000);
       const prompt = `Write a structure-only video storyboard for the film "${p.title}". ${data.brief ? `Owner brief: ${data.brief}.` : ''}
-Copy only the SOURCE's structure: same number of scenes as its shots (max 8) and the same pacing. Use a NEW setting and NEW subjects; never a real person's likeness or names. Adapt the source's language, hook shape, vocabulary and rhythm into new sentences about the selected subject in the user's voice; do not copy full source sentences.
+Copy only the SOURCE's structure: same number of scenes as its shots (max 8) and the same pacing. ${lookRule(likeness)} Adapt the source's language, hook shape, vocabulary and rhythm into new sentences about the selected subject in the user's voice; do not copy full source sentences.
 Per scene: environment (new setting), action (ONE concrete physical action that starts immediately), endState (observable end state), camera (exactly one camera move), audio (specified sound), duration (4, 6 or 8 seconds, matching the source shot length), onScreenText (short on-screen text or empty), objects (EVERY object the action touches or needs — hands, product, cups, lids etc. — each with its initial visible state, so the opening still contains everything the motion needs).
 Physical realism: liquids pour downward, objects keep shape, colors and proportions; one continuous shot per scene.
 Output audio choice overrides the source: ${data.speechMode==='voiceover'?'Someone speaks. Write a real, natural spoken line in every scene.voiceover, around 2.5 words per second, even if the source has no speech.':'No talking. Every scene.voiceover is empty.'}

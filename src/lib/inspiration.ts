@@ -26,16 +26,16 @@ export function makeStage(sceneCount: number, stillCount: number, approvedCount:
   return clipCount === 0 ? 3 : 4;
 }
 
-/** Keep casting style, remove identifying likeness and demographic labels. */
+/** Carries every appearance detail through; removes only names, handles and identity requests. */
 export function stripIdentity(text: string): string {
-  return safeLookText(text).replace(/\b\d{1,3}[ -](?:year[ -]old|years old)\b/gi, 'adult');
+  return safeLookText(text);
 }
 export function buildScenePrompts(scene: SceneDraft) {
   const referenced = referencedActionObjects(`${scene.action} ${scene.motionPrompt ?? ''}`);
   const missing = referenced.filter(name => !scene.objects.some(o => `${o.name} ${o.state}`.toLowerCase().includes(name)));
   if (missing.length) throw new Error(`Motion references objects missing from the still checklist: ${missing.join(', ')}.`);
   const objects = scene.objects.map(o => `${stripIdentity(o.name)}: ${stripIdentity(o.state)}`).join('; ');
-  const still = stripIdentity(scene.stillPrompt ?? `Portrait 9:16 photograph. Same type of environment: ${scene.environment}; no invented props outside the brief. Every required action object is clearly visible in its initial state: ${objects}. Character follows the written look brief and approved references. Before the action begins; hands positioned to perform: ${scene.action}. Preserve referenced product shape, colors and proportions. No source-person likeness, source words or unreferenced logos.`);
+  const still = stripIdentity(scene.stillPrompt ?? `Portrait 9:16 photograph. Same type of environment: ${scene.environment}; no invented props outside the brief. Every required action object is clearly visible in its initial state: ${objects}. Character follows the written look brief and approved references. Before the action begins; hands positioned to perform: ${scene.action}. Preserve referenced product shape, colors and proportions. New original face unless the owner confirmed it is them or they have permission. No source names, handles, words or unreferenced logos.`);
   // Even custom still instructions must include the prerequisites.
   const stillPrompt = `${still}\nRequired initial objects and states: ${objects}.`;
   const motionPrompt = stripIdentity(scene.motionPrompt ?? buildMotionPrompt({ action: scene.action, endState: scene.endState, camera: scene.camera, speed: 'normal speed', audio: scene.audio, durationSeconds: scene.duration }));

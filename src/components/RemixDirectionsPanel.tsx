@@ -17,6 +17,31 @@ import { generateRemixDirections, prefillRemixStoryboard } from '@/lib/video-rem
 import { REMIX_IDEAS_COST, keepsLine, changesLine, pickActiveDirection, needsStoryboardReplace, startingDirections, withFaithfulFirst, sourceShots, prefillRemixScenes, type Direction } from '@/lib/remix-directions';
 import { sourceAudioProposal } from '@/lib/video-remake';
 import { CREDIT_BALANCE_KEY } from '@/lib/credits';
+import { confirmRights, getCopyModeContext } from '@/lib/clone-copy.functions';
+import { LIKENESS_MODE, LIKENESS_OFF_MODE, LIKENESS_OFF_STATEMENT, LIKENESS_STATEMENT } from '@/lib/clone-rules';
+
+/** Default is the same look with a new face; the exact person needs a recorded tick. */
+function LikenessChoice({analysisId,onChange}:{analysisId:string;onChange:(allowed:boolean)=>void}) {
+  const qc=useQueryClient(), context=useServerFn(getCopyModeContext), confirm=useServerFn(confirmRights);
+  const key=['exact-likeness',analysisId];
+  const {data:confirmed=false}=useQuery({queryKey:key,queryFn:async()=>(await context({data:{analysisId}})).exactLikeness});
+  const [wantsExact,setWantsExact]=useState<boolean|null>(null),[saving,setSaving]=useState(false);
+  const exact=wantsExact??confirmed;
+  const record=async(allowed:boolean)=>{
+    setSaving(true);
+    try{
+      await confirm({data:{analysisId,mode:allowed?LIKENESS_MODE:LIKENESS_OFF_MODE,statement:allowed?LIKENESS_STATEMENT:LIKENESS_OFF_STATEMENT}});
+      qc.setQueryData(key,allowed);onChange(allowed);
+      toast.success(allowed?'Saved. Your video will keep the exact same person.':'Saved. Your video will use a new face.');
+    }catch(e){toast.error((e as Error).message);}finally{setSaving(false);}
+  };
+  const options=[{exact:false,title:'Same look, new face',note:'Same build, skin tone, hair, outfit and moves. The face is new.'},{exact:true,title:'Keep the exact same person (it’s me or I have their permission)',note:'The face is matched too.'}];
+  return <div className="mt-5 rounded-lg border border-border bg-card p-4">
+    <p className="font-semibold">Who appears in your video</p>
+    <div role="radiogroup" aria-label="Who appears in your video" className="mt-3 grid gap-3 sm:grid-cols-2">{options.map(o=><Button key={o.title} type="button" role="radio" aria-checked={exact===o.exact} variant="outline" disabled={saving} className={`wizard-choice ${exact===o.exact?'wizard-selected':''}`} onClick={()=>{setWantsExact(o.exact);if(!o.exact&&confirmed)void record(false);}}><span className="flex w-full min-w-0 items-start justify-between gap-3 font-semibold"><span className="min-w-0 whitespace-normal text-left">{o.title}</span>{exact===o.exact&&<Check className="size-5 shrink-0"/>}</span><span className="whitespace-normal text-left text-sm font-normal text-review-muted">{o.note}</span></Button>)}</div>
+    {exact&&<label className="mt-4 flex items-start gap-3 text-sm"><input type="checkbox" aria-label={LIKENESS_STATEMENT} className="mt-1 size-4 shrink-0 accent-primary" checked={confirmed} disabled={saving||confirmed} onChange={e=>{if(e.target.checked)void record(true);}}/><span className="font-medium">{LIKENESS_STATEMENT}{!confirmed&&<span className="block font-normal text-review-muted">Until you tick this, your video uses a new face.</span>}</span></label>}
+  </div>;
+}
 
 export function RemixDirectionsPanel({analysis,projectId,value={},onChange,onSpeech,mode}:{mode?:string;analysis:any;projectId:string;value?:Record<string,unknown>;onChange:(v:Record<string,unknown>)=>void;onSpeech:(v:'voiceover'|'silent')=>void}) {
   const qc=useQueryClient(), generate=useServerFn(generateRemixDirections), prepare=useServerFn(prefillRemixStoryboard), load=useServerFn(getInspirationStudio), manage=useServerFn(manageInspirationReference);
@@ -29,7 +54,7 @@ export function RemixDirectionsPanel({analysis,projectId,value={},onChange,onSpe
   const instructions=String(value.remixInstructions??''), ideaNotes=String(value.remixIdeaNotes??'');
   const ids=(value.referenceIds as string[]|undefined)??[];
   const audio=sourceAudioProposal(analysis), speech=(value.speechMode as 'voiceover'|'silent'|undefined)??audio.speechMode;
-  const shots=sourceShots(analysis), preview=active?prefillRemixScenes(analysis,active,instructions,ids,speech):[];
+  const shots=sourceShots(analysis), preview=active?prefillRemixScenes(analysis,active,instructions,ids,speech,value.exactLikeness===true):[];
   const run=async(fn:()=>Promise<void>)=>{setBusy(true);setStatus('');try{await fn();}catch(e){setStatus((e as Error).message);toast.error((e as Error).message);}finally{setBusy(false);}};
   const upload=async(file:File,kind:'character_face'|'product'|'setting')=>{
     const base64=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file);});
@@ -43,6 +68,7 @@ export function RemixDirectionsPanel({analysis,projectId,value={},onChange,onSpe
     <ReviewCard title="Choose your remix direction" icon={Film}>
       <p className="mb-4 text-review-muted">{analysis.evidence?.videoVerification?'Based on your two-pass verified shot list.':'Starting directions use your saved breakdown; they have not had the new two-pass verification.'}</p>
       <div className="grid gap-4 sm:grid-cols-2">{directions.map(d=><Button key={d.id} variant="outline" aria-pressed={active?.id===d.id} className={`wizard-choice ${active?.id===d.id?'wizard-selected':''}`} onClick={()=>patch({remixDirectionId:d.id,remixDirection:d,remixDirectionPicked:true})}><span className="flex w-full min-w-0 items-start justify-between gap-3 text-lg font-semibold"><span className="min-w-0 whitespace-normal">{!d.faithful&&<span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-review-muted">Bigger change</span>}{d.title}{d.faithful&&<span className="mt-1 block text-xs font-semibold uppercase tracking-wide text-review-accent">Recommended</span>}</span>{active?.id===d.id&&<Check className="size-5 shrink-0"/>}</span><span className="whitespace-normal text-left font-normal">{d.pitch}</span><span className="whitespace-normal text-left text-sm font-normal text-review-muted">Changes: {changesLine(d)}</span><span className="whitespace-normal text-left text-sm font-normal">{d.faithful?'Keeps: ':''}{keepsLine(d)}</span></Button>)}</div>
+      <LikenessChoice analysisId={analysis.analysisId??analysis.id} onChange={allowed=>patch({exactLikeness:allowed})}/>
       {active?.faithful&&<div className="mt-5 rounded-lg border border-border bg-card p-4"><p className="font-semibold">What to change (optional)</p><p className="mb-3 text-sm text-review-muted">Leave anything blank and it stays the same as the source. To use your own person, upload a character image below.</p><div className="mt-4 grid gap-3 sm:grid-cols-2">{([['person','Person','e.g. a new original woman, athletic build'],['outfit','Outfit','Blank = the source outfit style'],['setting','Background / setting tweak','e.g. add a plant by the door'],['words','What they say / on-screen text','Blank = no on-screen text']] as const).map(([k,label,ph])=><label key={k} className="block min-w-0 text-sm font-medium">{label}<Input aria-label={label} className="mt-1" placeholder={ph} value={edits[k]??''} onChange={e=>{const next={...edits,[k]:e.target.value};patch({remakeEdits:next,remixDirection:{...active,edits:next}});}}/></label>)}</div></div>}
       <label className="mt-5 block font-medium">Or describe your own direction<Textarea aria-label="Your remix instructions" className="mt-2 min-h-24 text-base" placeholder="Add a new subject, setting, angle or message—or leave this empty to use the selected card." value={instructions} onChange={e=>patch({remixInstructions:e.target.value})}/></label>
       <details className="mt-4"><summary className="cursor-pointer font-medium">Optional instructions for new ideas</summary><Textarea aria-label="Instructions for remix ideas" className="mt-3 text-base" value={ideaNotes} onChange={e=>patch({remixIdeaNotes:e.target.value})}/></details>
@@ -50,7 +76,7 @@ export function RemixDirectionsPanel({analysis,projectId,value={},onChange,onSpe
     </ReviewCard>
     <ReviewCard title="Optional reference images" icon={ImagePlus}>
       <div className="grid gap-4 sm:grid-cols-3">{([{kind:'character_face',label:'Your character'},{kind:'product',label:'Your product'},{kind:'setting',label:'Your setting'}] as const).map(r=><label key={r.kind} className="min-w-0 font-medium">{r.label}<Input type="file" aria-label={`Upload ${r.label.toLowerCase()}`} accept="image/png,image/jpeg,image/webp" className="mt-2 max-w-full" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f)run(()=>upload(f,r.kind));}}/></label>)}</div>
-      <p className="mt-3 text-sm text-review-muted">Use your own references. Identity comes from these images, never the source person’s likeness.</p>
+      <p className="mt-3 text-sm text-review-muted">Add your own references if you like. We match the look and the moves; the face is new unless it’s you or you have permission.</p>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{data?.references.filter(r=>['character_face','character_body','character_back','product','setting'].includes(r.kind)).map(r=><Button key={r.id} variant="outline" aria-pressed={ids.includes(r.id)} className={`wizard-choice min-w-0 ${ids.includes(r.id)?'wizard-selected':''}`} onClick={()=>patch({referenceIds:ids.includes(r.id)?ids.filter(id=>id!==r.id):[...ids,r.id].slice(0,5)})}><img src={r.preview??''} alt={r.filename} className="aspect-square w-full object-contain"/><span className="block w-full truncate">{r.filename}</span></Button>)}</div>
     </ReviewCard>
     <CharacterStep projectId={projectId} savedBrief={(value.lookBrief as LookBrief | undefined) ?? sourceLookBrief(analysis)} hasOwnReferences={!!data?.references.some(r=>r.enabled && r.kind.startsWith('character_') && (ids.includes(r.id) || (!ids.length && !r.character_sheet_id)))} instructions={`${instructions}

@@ -7,7 +7,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  RIGHTS_STATEMENT, RIGHTS_STATEMENT_VERSION, assertRightsConfirmed, modeAvailability, requiresRights,
+  RIGHTS_STATEMENT, RIGHTS_STATEMENT_VERSION, LIKENESS_MODE, LIKENESS_OFF_MODE, LIKENESS_STATEMENT, LIKENESS_OFF_STATEMENT, LIKENESS_STATEMENT_VERSION, exactLikenessAllowed, type LikenessRow, assertRightsConfirmed, modeAvailability, requiresRights,
   gateCheck, nextGateAction, pickBestAttempt, type GateResult, type RightsRow, type StoredRef,
 } from "@/lib/clone-rules";
 import { STUDIO_PRICING } from './studio-pricing';
@@ -28,16 +28,21 @@ async function loadAnalysis(sb: Sb, userId: string, analysisId: string) {
   return data as any;
 }
 
-async function rightsRows(sb: Sb, userId: string, analysisId: string): Promise<RightsRow[]> {
-  const { data, error } = await sb.from("rights_confirmations").select("analysis_id, mode, statement_version").eq("user_id", userId).eq("analysis_id", analysisId);
+async function rightsRows(sb: Sb, userId: string, analysisId: string): Promise<(RightsRow & LikenessRow)[]> {
+  const { data, error } = await sb.from("rights_confirmations").select("analysis_id, mode, statement_version, confirmed_at").eq("user_id", userId).eq("analysis_id", analysisId);
   if (error) throw new Error(error.message);
-  return (data ?? []) as RightsRow[];
+  return (data ?? []) as (RightsRow & LikenessRow)[];
 }
 
 /** Server-side gate shared by every A0/A1 entry point. */
 export async function enforceRights(sb: Sb, userId: string, analysisId: string | null, mode: string) {
   if (!requiresRights(mode)) return;
   assertRightsConfirmed(mode, analysisId, analysisId ? await rightsRows(sb, userId, analysisId) : []);
+}
+
+/** True only when the owner's latest recorded choice for this source is "it's me / I have permission". */
+export async function likenessAllowed(sb: Sb, userId: string, analysisId: string | null | undefined): Promise<boolean> {
+  return analysisId ? exactLikenessAllowed(await rightsRows(sb, userId, analysisId)) : false;
 }
 
 function sourceFacts(a: any) {
@@ -82,21 +87,24 @@ export const getCopyModeContext = createServerFn({ method: "GET" })
       dependencies: f.dependencies,
       confirmedModes: rows.filter((r) => r.statement_version === RIGHTS_STATEMENT_VERSION).map((r) => r.mode),
       statement: RIGHTS_STATEMENT,
+      exactLikeness: exactLikenessAllowed(rows),
       statementVersion: RIGHTS_STATEMENT_VERSION,
     };
   });
 
 export const confirmRights = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ analysisId: z.string().uuid(), mode: z.enum(["A0", "A1"]), statement: z.string() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ analysisId: z.string().uuid(), mode: z.enum(["A0", "A1", LIKENESS_MODE, LIKENESS_OFF_MODE]), statement: z.string() }).parse(d))
   .handler(async ({ data, context }) => {
-    if (data.statement !== RIGHTS_STATEMENT) throw new Error("The confirmation text is out of date — reload and try again.");
+    const likeness = data.mode === LIKENESS_MODE || data.mode === LIKENESS_OFF_MODE;
+    const expected = data.mode === LIKENESS_MODE ? LIKENESS_STATEMENT : data.mode === LIKENESS_OFF_MODE ? LIKENESS_OFF_STATEMENT : RIGHTS_STATEMENT;
+    if (data.statement !== expected) throw new Error("The confirmation text is out of date — reload and try again.");
     const a = await loadAnalysis((context.supabase as Sb), context.userId, data.analysisId);
     const f = sourceFacts(a);
     const ip = getRequestHeader("cf-connecting-ip") ?? getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
     const { error } = await (context.supabase as Sb).from("rights_confirmations").insert({
       user_id: context.userId, analysis_id: data.analysisId, source_url: a.instagram_url, source_account: f.account,
-      mode: data.mode, statement_version: RIGHTS_STATEMENT_VERSION, statement_text: RIGHTS_STATEMENT, ip,
+      mode: data.mode, statement_version: likeness ? LIKENESS_STATEMENT_VERSION : RIGHTS_STATEMENT_VERSION, statement_text: expected, ip,
     });
     if (error) throw new Error(error.message);
     return { ok: true };

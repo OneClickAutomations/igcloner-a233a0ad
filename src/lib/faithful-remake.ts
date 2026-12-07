@@ -1,6 +1,6 @@
 import { stripIdentity } from './inspiration';
 import { personFromAppearance, outfitFromAppearance, type Appearance, type KeyframeRef } from './keyframes';
-import { LookBrief } from './look-brief';
+import { LookBrief, lookRule } from './look-brief';
 /** Browser-safe faithful remake: same verified shot, new original person; owner edits override only what they name. */
 export type RemakeEdits = { person?: string; outfit?: string; setting?: string; words?: string };
 export const FAITHFUL_ID = 'faithful';
@@ -35,7 +35,7 @@ function props(onScreen: unknown): string[] {
   return String(onScreen ?? '').split(/[,;]/).map(s => s.trim()).filter(Boolean).filter(p => !/@|_|\d{2,}/.test(p));
 }
 
-export function faithfulScene(shot: any, opts: { edits?: RemakeEdits; hasCharacterRef: boolean; duration: 4 | 6 | 8; pacing?: string; audio?: string; speech: 'voiceover' | 'silent'; appearance?: Partial<Appearance> | null; keyframes?: KeyframeRef[] }) {
+export function faithfulScene(shot: any, opts: { edits?: RemakeEdits; hasCharacterRef: boolean; duration: 4 | 6 | 8; pacing?: string; audio?: string; speech: 'voiceover' | 'silent'; appearance?: Partial<Appearance> | null; keyframes?: KeyframeRef[]; exactLikenessAllowed?: boolean }) {
   const e = opts.edits ?? {};
   const subject = shot?.subjects?.[0] ?? {};
   const action = stripIdentity(String(subject.action ?? shot?.action ?? 'performs the same action'));
@@ -47,7 +47,7 @@ export function faithfulScene(shot: any, opts: { edits?: RemakeEdits; hasCharact
   const brief = shot?.lookBriefs?.[0] ? LookBrief.parse(shot.lookBriefs[0]) : null;
   const styled = brief ? `${brief.skinTone} skin, ${brief.pigmentation}, ${brief.hair}, ${brief.build}, ${brief.accessories}` : personFromAppearance(opts.appearance);
   const isPerson = Boolean(brief || opts.appearance || /\b(person|woman|man|girl|boy|athlete|performer|human|adult)\b/i.test(`${JSON.stringify(subject)} ${shot?.action ?? ''}`));
-  const person = e.person?.trim() || (opts.hasCharacterRef ? 'the subject from the supplied reference image' : isPerson ? styled ? `a new original adult with ${styled} (a different face from the source person)` : 'a new original adult with the source subject’s proportions' : 'the same subject type, scale and proportions as the source');
+  const person = e.person?.trim() || (opts.hasCharacterRef ? 'the subject from the supplied reference image' : isPerson ? opts.exactLikenessAllowed ? `the same adult as the source${styled ? `, with ${styled}` : ''} (same face, owner-confirmed)` : styled ? `an adult with ${styled} (same full look as the source, new original face)` : 'an adult with the source person’s full look and proportions (new original face)' : 'the same subject type, scale and proportions as the source');
   const outfit = e.outfit?.trim() || (brief?.outfit !== 'unclear' ? brief?.outfit : undefined) || outfitFromAppearance(opts.appearance) || (isPerson ? DEFAULT_OUTFIT : 'the original visible materials and colours');
   const frames = Object.fromEntries((opts.keyframes ?? []).map(k => [k.pos, k.path])) as Partial<Record<'first'|'mid'|'last', string>>;
   const words = cleanOnScreenText(e.words ?? '');
@@ -59,8 +59,8 @@ export function faithfulScene(shot: any, opts: { edits?: RemakeEdits; hasCharact
     `Camera: ${framing}; whole body in frame.`,
     `Subject: ${person}, wearing ${outfit}, positioned ${position} of frame, ${opening}.`,
     words ? `On-screen text: "${words}".` : 'No on-screen text, captions, usernames, logos or watermarks.',
-    `A new original person; never the source person's likeness.`,
-  ].join(' ');
+    isPerson ? lookRule(opts.exactLikenessAllowed) : '',
+  ].filter(Boolean).join(' ');
   const motionPrompt = [
     `Single continuous ${framing} shot in ${settingLine}.`,
     `${person}, wearing ${outfit}: ${motionBeats(`${action} ${stripIdentity(String(shot?.action ?? ''))}`, opts.duration)}`,

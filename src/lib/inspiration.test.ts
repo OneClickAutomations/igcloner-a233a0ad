@@ -23,9 +23,10 @@ describe('inspiration scene rules', () => {
   it('rejects a motion referencing a cup not in the initial still objects', () => {
     expect(() => buildScenePrompts({ ...draft, objects: [draft.objects[1]] })).toThrow('cup');
   });
-  it('keeps appearance wording but strips named likeness from edited prompts', () => {
-    const s = stripIdentity('A blonde woman with fair skin and muscular build. Looks like Mel Robbins. Pour water.');
-    expect(s).not.toMatch(/Mel Robbins/i);
+  it('keeps ethnicity, hair and build wording but strips names and handles from edited prompts', () => {
+    const s = stripIdentity('A 40-year-old Latina woman with blonde hair, fair skin and muscular build. Looks like Mel Robbins. Tag @melrobbins. Pour water.');
+    expect(s).not.toMatch(/Mel Robbins|@melrobbins/i);
+    for (const kept of ['40-year-old', 'Latina', 'muscular build']) expect(s).toContain(kept);
     expect(s).toContain('fair skin');
     expect(s).toContain('blonde');
     expect(s).toContain('Pour water');

@@ -33,9 +33,11 @@ export const Route = createFileRoute('/api/public/inspiration-still')({
     const frame = input.data.frame;
     const { data: project } = await supabaseAdmin.from('video_inspiration_projects').select('analysis_id').eq('id', scene.project_id).eq('user_id', auth.user.id).single();
     // Exact clone: the owner confirmed they own or may use the source, so the source frame is edited directly.
-    const { RIGHTS_STATEMENT_VERSION } = await import('@/lib/clone-rules');
-    const { data: rights } = project?.analysis_id ? await supabaseAdmin.from('rights_confirmations').select('mode,statement_version').eq('user_id', auth.user.id).eq('analysis_id', project.analysis_id) : { data: [] };
-    const exact = (rights ?? []).some(r => r.mode === 'A0' && r.statement_version === RIGHTS_STATEMENT_VERSION);
+    const { RIGHTS_STATEMENT_VERSION, exactLikenessAllowed } = await import('@/lib/clone-rules');
+    const { data: rights } = project?.analysis_id ? await supabaseAdmin.from('rights_confirmations').select('mode,statement_version,confirmed_at').eq('user_id', auth.user.id).eq('analysis_id', project.analysis_id) : { data: [] };
+    // Exact likeness: the owner confirmed they are the person or have their permission, so the source frame keeps its person.
+    const likeness = exactLikenessAllowed(rights ?? []);
+    const exact = likeness || (rights ?? []).some(r => r.mode === 'A0' && r.statement_version === RIGHTS_STATEMENT_VERSION);
     const stillModel = exact ? 'google/gemini-3-pro-image' : 'openai/gpt-image-2.5-sunburst';
     const { allowedStudioReference } = await import('@/lib/look-brief');
     const safeRefs = (refs ?? []).filter(r => allowedStudioReference(r.storage_path, auth.user.id));
@@ -70,7 +72,7 @@ export const Route = createFileRoute('/api/public/inspiration-still')({
       }));
       images.push(...loadedRefs);
       const roles = images.map((im, i) => ({ kind: im.kind, image: i + 1 }));
-      const prompt = exact && guideImage ? exactClonePrompt(scene, roles, frame) : visualStillPrompt(scene, brief as any, roles, frame);
+      const prompt = exact && guideImage ? exactClonePrompt(scene, roles, frame) : visualStillPrompt(scene, brief as any, roles, frame, likeness);
       await supabaseAdmin.from('scene_attempts').update({ frame, prompt_snapshot: prompt }).eq('id', claim.attempt.id);
       let upstream: Response;
       if (images.length) {

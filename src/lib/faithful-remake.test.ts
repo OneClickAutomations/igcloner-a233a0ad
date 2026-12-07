@@ -63,4 +63,12 @@ describe('frame-referenced remakes', () => {
     expect(prompt).toContain('red bikini'); expect(prompt).toContain('blond dreadlocks'); expect(prompt).toContain('Original vitiligo pattern');
     expect(frameReferencedPrompt({ remakeOutfit: 'red bikini' }, 'first', { fallbackOutfit: true })).toContain('fitted athletic wear in red');
   });
+  it('matches the full look with a new face by default, and the same face only with consent', () => {
+    const [byDefault] = prefillRemixScenes(gym, faithfulDirection(gym), '', [], 'silent');
+    const [consented] = prefillRemixScenes(gym, faithfulDirection(gym), '', [], 'silent', true);
+    expect(byDefault.stillPrompt).toContain('new original face');
+    expect(byDefault.stillPrompt).not.toMatch(/never the source person/i);
+    expect(consented.stillPrompt).toContain('match their face too');
+    expect(consented.stillPrompt).not.toContain('new original face');
+  });
 });
