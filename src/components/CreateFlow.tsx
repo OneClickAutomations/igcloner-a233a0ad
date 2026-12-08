@@ -29,7 +29,7 @@ import { LIKENESS_MODE, LIKENESS_OFF_MODE, LIKENESS_OFF_STATEMENT, LIKENESS_STAT
 import { ACTION_COSTS, CREDIT_BALANCE_KEY, parseInsufficientCredits } from '@/lib/credits';
 import { takePendingSourceUrl } from '@/lib/pending-source-url';
 import { REPORT_KINDS, ideaFlow, ideaProjectData, ideaSeed, ideaWrapup, remakeCandidates, reportSubject, type IdeaSeed, type ReportMode } from '@/lib/create-flow';
-import { EMPTY_FLOW, beatCards, changeSummary, confirmedHook, draftStepNumber, flowInstructions, flowSteps, hookConfirmed, isFlowDraft, proposedHook, remakeEdits, restoreFlow, resumeStepKey, speechModeFor, stepBlocker, stepLabel, type FlowChanges, type FlowKind, type FlowState, type StepKey } from '@/lib/create-flow';
+import { EMPTY_FLOW, KIND_QUESTIONS, suggestedKind, beatCards, changeSummary, confirmedHook, draftStepNumber, flowInstructions, flowSteps, hookConfirmed, isFlowDraft, proposedHook, remakeEdits, restoreFlow, resumeStepKey, speechModeFor, stepBlocker, stepLabel, type FlowChanges, type FlowKind, type FlowState, type StepKey } from '@/lib/create-flow';
 
 const route = getRouteApi('/_authenticated/create');
 const KINDS = [
@@ -40,8 +40,8 @@ const KINDS = [
 const HELP: Record<StepKey, string> = {
   start: 'Paste a post link or find an idea.',
   breakdown: 'This is what happens in the post, in order. Confirm what makes it work before you go on.',
-  yours: 'Tap what to keep and what to change. The summary updates as you choose.',
-  stills: 'Make a picture for the start and end of each shot, then approve them. Each button shows its price first.',
+  yours: 'Pick what you’re making, then answer a few quick questions for it.',
+  stills: 'We draw a start and an end picture for each shot. Tap “Looks good” on each one, or redo it with a note.',
   animate: 'Turn your approved pictures into moving shots. The total is shown before anything runs, and you can redo any single shot.',
   sound: 'Add a voiceover or music. Everything here is optional.',
   generate: 'Make your content. Each button shows its price before it runs.',
@@ -171,12 +171,12 @@ export function CreateFlow() {
         } else if (search.ideaId) {
           const { idea } = await ideaFn({ data: { id: search.ideaId } });
           if (!live) return;
-          setId(crypto.randomUUID()); setState(ideaFlow(idea));
+          setId(crypto.randomUUID()); setState({ ...ideaFlow(idea), kindPicked: true });
         } else {
           if (!live) return;
           const kind: FlowKind = search.kind === 'carousel' || search.kind === 'image' ? search.kind : 'reel';
           setId(crypto.randomUUID()); setAutoUrl(search.url ?? '');
-          setState({ ...EMPTY_FLOW, kind, url: search.url ?? takePendingSourceUrl(), analysisId: search.analysisId, stepKey: search.analysisId ? 'breakdown' : 'start' });
+          setState({ ...EMPTY_FLOW, kind, kindPicked: !!search.kind, url: search.url ?? takePendingSourceUrl(), analysisId: search.analysisId, stepKey: search.analysisId ? 'breakdown' : 'start' });
         }
         if (live) setReady(true);
       } catch (e) { toast.error((e as Error).message); }
@@ -193,6 +193,12 @@ export function CreateFlow() {
     const use = (proposed: string) => { if (proposed) setState(s => s.analysisId === analysisId && !s.hook.proposed && !s.hook.answer ? { ...s, hook: { ...s.hook, proposed } } : s); };
     hookFn({ data: { analysisId } }).then(r => use(r.hook || proposedHook(analysis))).catch(() => use(proposedHook(analysis))).finally(() => setHookWriting(false));
   }, [analysis, state.analysisId, state.hook.proposed, state.hook.answer]);
+
+  // The format starts on what the original post is; the owner can switch it on "Make it yours".
+  useEffect(() => {
+    if (!analysis || state.kindPicked || state.projectId || (state.stepKey !== 'start' && state.stepKey !== 'breakdown')) return;
+    setState(s => s.kindPicked || s.projectId ? s : { ...s, kind: suggestedKind(analysis), kindPicked: true });
+  }, [analysis, state.kindPicked, state.projectId, state.stepKey]);
 
   const title = (s: FlowState) => s.title.trim() || (analysis?.dna as any)?.sourceAccount || 'Untitled project';
   const persist = (next = current.current) => {
@@ -278,7 +284,7 @@ export function CreateFlow() {
   const production = state.production ?? {};
   const setProduction = (p: Record<string, unknown>) => patch({ production: p });
   const studio = (props: { stage: 'make' | 'deliver'; focus?: 'stills' | 'animate'; section?: 'sound' | 'review' }) => state.projectId ? <Suspense fallback={<p className="flex items-center gap-2 py-10"><Loader2 className="size-4 animate-spin"/>Loading your project…</p>}>
-    {state.kind === 'reel' ? <InspirationStudio projectId={state.projectId} wizardStage={props.stage} makeFocus={props.focus} deliverySection={props.section} speechMode={speechModeFor(state.changes)} wizardDraft={production} onWizardDraft={setProduction} onBackToMake={() => go('animate')} onPrepareScenes={() => go('yours')}/>
+    {state.kind === 'reel' ? <InspirationStudio projectId={state.projectId} wizardStage={props.stage} makeFocus={props.focus} deliverySection={props.section} speechMode={speechModeFor(state.changes)} wizardDraft={production} onWizardDraft={setProduction} onContinue={props.focus === 'stills' ? () => go('animate') : undefined} onBackToMake={() => go('animate')} onPrepareScenes={() => go('yours')}/>
       : state.kind === 'image' ? <ImageStudio embeddedProjectId={state.projectId} wizardStage={props.stage}/> : <CarouselStudio embeddedProjectId={state.projectId} wizardStage={props.stage}/>}
   </Suspense> : null;
   const beats = analysis ? beatCards(analysis) : [];
@@ -332,7 +338,7 @@ export function CreateFlow() {
             {!state.analysisId && !analyzing && <div className="mt-5 border-t border-border pt-5">
               <div className="flex flex-wrap gap-3"><Button variant="outline" aria-expanded={ideas} onClick={() => setIdeas(v => !v)}><Search className="size-4"/>Find ideas</Button>
                 {sources.length > 0 && <select aria-label="Pick a post you already analyzed" className="min-h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm" value="" onChange={e => { if (e.target.value) { const next = { ...useSource(e.target.value), stepKey: 'breakdown' as StepKey }; setState(next); } }}><option value="">Or pick a post you already analyzed · free</option>{sources.map((s, i) => <option key={s.id} value={s.id}>{s.source_account || `Saved post ${i + 1}`} — {s.instagram_url}</option>)}</select>}</div>
-              {ideas && <IdeaPicker onPick={(url, kind) => { patch({ url, kind }); setAutoUrl(url); setIdeas(false); }} onPickIdea={idea => { const next = ideaFlow(idea); setIdeas(false); setState(next); persist(next).catch(e => toast.error(e.message)); window.scrollTo({ top: 0, behavior: 'instant' }); }}/>}
+              {ideas && <IdeaPicker onPick={(url, kind) => { patch({ url, kind, kindPicked: true }); setAutoUrl(url); setIdeas(false); }} onPickIdea={idea => { const next = { ...ideaFlow(idea), kindPicked: true }; setIdeas(false); setState(next); persist(next).catch(e => toast.error(e.message)); window.scrollTo({ top: 0, behavior: 'instant' }); }}/>}
             </div>}
           </ReviewCard>
         </>}
@@ -353,18 +359,18 @@ export function CreateFlow() {
 
         {state.stepKey === 'yours' && (state.analysisId || state.idea) && <>
           <ReviewCard title="What are you making?" icon={Wand2}>
-            <div role="radiogroup" aria-label="What are you making?" className="grid gap-4 sm:grid-cols-3">{KINDS.map(k => <Button key={k.id} type="button" role="radio" aria-checked={state.kind === k.id} variant="outline" disabled={!!state.projectId} className={`wizard-choice ${state.kind === k.id ? 'wizard-selected' : ''}`} onClick={() => patch({ kind: k.id })}><span className="flex w-full items-center justify-between"><k.Icon className="size-6 text-review-accent"/>{state.kind === k.id && <Check className="size-5 text-review-accent"/>}</span><span className="text-xl font-bold">{k.label}</span><span className="text-sm font-normal leading-relaxed text-review-muted">{k.note}</span></Button>)}</div>
+            <div role="radiogroup" aria-label="What are you making?" className="grid gap-4 sm:grid-cols-3">{KINDS.map(k => <Button key={k.id} type="button" role="radio" aria-checked={state.kind === k.id} variant="outline" disabled={!!state.projectId} className={`wizard-choice ${state.kind === k.id ? 'wizard-selected' : ''}`} onClick={() => patch({ kind: k.id, kindPicked: true })}><span className="flex w-full items-center justify-between"><k.Icon className="size-6 text-review-accent"/>{analysis && suggestedKind(analysis) === k.id && state.kind !== k.id && <span className="text-xs font-semibold text-review-muted">Same as the original</span>}{state.kind === k.id && <Check className="size-5 text-review-accent"/>}</span><span className="text-xl font-bold">{k.label}</span><span className="text-sm font-normal leading-relaxed text-review-muted">{k.note}</span></Button>)}</div>
             {state.projectId && <p className="mt-4 text-sm text-review-muted">The format is set for this project. Start a new one from Create to make something else.</p>}
           </ReviewCard>
           {state.idea && <ReviewCard title="From your research idea" icon={Lightbulb}><IdeaSummary idea={state.idea}/><p className="mt-4 text-sm text-review-muted">These words are in your notes below and will already be filled in on the Publish step.</p></ReviewCard>}
           {!state.analysisId ? <ReviewCard title="Your notes" icon={Wand2}><div className="space-y-5">
             {state.kind === 'reel' && <Group title="Sound"><Chips label="Sound" value={state.changes.sound} options={[{ id: 'music', label: 'New music' }, { id: 'voiceover', label: 'Voiceover' }, { id: 'none', label: 'None' }]} onChange={sound => change({ sound })}/></Group>}
             <Group title="What to make"><Textarea aria-label="Notes for this idea" className="min-h-48 text-base" placeholder="Describe what to make, in your own words." value={state.changes.note} onChange={e => change({ note: e.target.value.slice(0, 1200) })}/></Group>
-          </div></ReviewCard> : <ReviewCard title="What should change?" icon={Wand2}><div className="space-y-5">
+          </div></ReviewCard> : <ReviewCard title={KIND_QUESTIONS[state.kind].title} icon={Wand2}><div className="space-y-5">
             <PersonChoice analysisId={state.analysisId} changes={state.changes} onChange={change}/>
-            <Group title="Outfit"><Chips label="Outfit" value={state.changes.outfit} options={[{ id: 'keep', label: 'Keep' }, { id: 'color', label: 'Change color' }, { id: 'style', label: 'Change style' }]} onChange={outfit => change({ outfit })}/>{state.changes.outfit !== 'keep' && <Input aria-label="Describe the outfit change" placeholder={state.changes.outfit === 'color' ? 'e.g. the same set in deep red' : 'e.g. a tailored cream suit'} value={state.changes.outfitNote} onChange={e => change({ outfitNote: e.target.value })}/>}</Group>
-            <Group title="Setting"><Chips label="Setting" value={state.changes.setting} options={[{ id: 'keep', label: 'Keep' }, { id: 'change', label: 'Change' }]} onChange={setting => change({ setting })}/>{state.changes.setting === 'change' && <Input aria-label="Describe the new setting" placeholder="e.g. a rooftop at sunset" value={state.changes.settingNote} onChange={e => change({ settingNote: e.target.value })}/>}</Group>
-            <Group title="Text on screen"><Chips label="Text on screen" value={state.changes.text} options={[{ id: 'keep', label: 'Keep words' }, { id: 'rewrite', label: 'Rewrite' }]} onChange={text => change({ text })}/>{state.changes.text === 'rewrite' && <Input aria-label="New on-screen words" placeholder="The new words to show" value={state.changes.textNote} onChange={e => change({ textNote: e.target.value })}/>}</Group>
+            {KIND_QUESTIONS[state.kind].outfit && <Group title="Outfit"><Chips label="Outfit" value={state.changes.outfit} options={[{ id: 'keep', label: 'Keep' }, { id: 'color', label: 'Change color' }, { id: 'style', label: 'Change style' }]} onChange={outfit => change({ outfit })}/>{state.changes.outfit !== 'keep' && <Input aria-label="Describe the outfit change" placeholder={state.changes.outfit === 'color' ? 'e.g. the same set in deep red' : 'e.g. a tailored cream suit'} value={state.changes.outfitNote} onChange={e => change({ outfitNote: e.target.value })}/>}</Group>}
+            <Group title={KIND_QUESTIONS[state.kind].setting}><Chips label={KIND_QUESTIONS[state.kind].setting} value={state.changes.setting} options={[{ id: 'keep', label: 'Keep' }, { id: 'change', label: 'Change' }]} onChange={setting => change({ setting })}/>{state.changes.setting === 'change' && <Input aria-label="Describe the new setting" placeholder={state.kind === 'carousel' ? 'e.g. clean cream background with bold black type' : 'e.g. a rooftop at sunset'} value={state.changes.settingNote} onChange={e => change({ settingNote: e.target.value })}/>}</Group>
+            <Group title={KIND_QUESTIONS[state.kind].text}><Chips label={KIND_QUESTIONS[state.kind].text} value={state.changes.text} options={[{ id: 'keep', label: 'Keep words' }, { id: 'rewrite', label: 'Rewrite' }]} onChange={text => change({ text })}/>{state.changes.text === 'rewrite' && <Input aria-label="New on-screen words" placeholder="The new words to show" value={state.changes.textNote} onChange={e => change({ textNote: e.target.value })}/>}</Group>
             {state.kind === 'reel' && <Group title="Sound"><Chips label="Sound" value={state.changes.sound} options={[{ id: 'music', label: 'Keep style with new music' }, { id: 'voiceover', label: 'Voiceover' }, { id: 'none', label: 'None' }]} onChange={sound => change({ sound })}/></Group>}
             <Group title="Anything else?"><Textarea aria-label="Anything else to change" className="min-h-24 text-base" placeholder="Optional. Say it in your own words." value={state.changes.note} onChange={e => change({ note: e.target.value.slice(0, 1200) })}/></Group>
           </div></ReviewCard>}

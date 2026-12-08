@@ -38,6 +38,8 @@ export type FlowState = {
   flow: 'v3'; kind: FlowKind; stepKey: StepKey; url: string; title: string;
   analysisId?: string; projectId?: string;
   hook: FlowHook; changes: FlowChanges;
+  /** True once the format was chosen (by the owner, a research link, or the suggestion from the source post). */
+  kindPicked?: boolean;
   preparedKey?: string; production?: Record<string, unknown>; publishing?: boolean;
   /** A research idea carried into this project (its words fill the notes and the publish cards). */
   idea?: IdeaSeed;
@@ -127,9 +129,9 @@ export function changeSummary(c: FlowChanges, kind: FlowKind = 'reel', ideaOnly 
   if (ideaOnly) return `We’ll make this idea as ${kind === 'reel' ? 'a reel' : kind === 'carousel' ? 'a carousel' : 'an image'}${kind === 'reel' ? `, with ${c.sound === 'music' ? 'new music' : c.sound === 'voiceover' ? 'a voiceover' : 'no sound added'}` : ''}.${c.note.trim() ? ` ${c.note.trim()}` : ''}`;
   const parts = [
     c.person === 'me' ? 'the exact same person (you, or with their permission)' : c.person === 'change' ? `a different person${c.personNote.trim() ? ` (${c.personNote.trim()})` : ''}` : 'the same look with a new face',
-    c.outfit === 'keep' ? 'the same outfit' : `${c.outfit === 'color' ? 'the same outfit in a new colour' : 'a new outfit style'}${c.outfitNote.trim() ? ` (${c.outfitNote.trim()})` : ''}`,
-    c.setting === 'keep' ? 'the same setting' : `a new setting${c.settingNote.trim() ? ` (${c.settingNote.trim()})` : ''}`,
-    c.text === 'keep' ? 'the same on-screen words' : `rewritten on-screen words${c.textNote.trim() ? ` (${c.textNote.trim()})` : ''}`,
+    ...(kind === 'carousel' ? [] : [c.outfit === 'keep' ? 'the same outfit' : `${c.outfit === 'color' ? 'the same outfit in a new colour' : 'a new outfit style'}${c.outfitNote.trim() ? ` (${c.outfitNote.trim()})` : ''}`]),
+    c.setting === 'keep' ? (kind === 'carousel' ? 'the same look and background' : kind === 'image' ? 'the same background' : 'the same setting') : `${kind === 'carousel' ? 'a new look and background' : kind === 'image' ? 'a new background' : 'a new setting'}${c.settingNote.trim() ? ` (${c.settingNote.trim()})` : ''}`,
+    c.text === 'keep' ? (kind === 'reel' ? 'the same on-screen words' : 'the same words') : `${kind === 'reel' ? 'rewritten on-screen words' : 'rewritten words'}${c.textNote.trim() ? ` (${c.textNote.trim()})` : ''}`,
     ...(kind === 'reel' ? [c.sound === 'music' ? 'new music in the same style' : c.sound === 'voiceover' ? 'a voiceover' : 'no sound added'] : []),
   ];
   return `We’ll recreate this with: ${parts.join(', ')}.${c.note.trim() ? ` Also: ${c.note.trim()}` : ''}`;
@@ -298,3 +300,16 @@ export function reportSubject(mode: ReportMode, input: string): string {
   const fromUrl = v.match(/instagram\.com\/([A-Za-z0-9._]+)/i)?.[1];
   return (fromUrl ?? v).replace(/^@+/, '').replace(/\/+$/, '').trim().slice(0, 80);
 }
+
+/** The format the source post already is: the starting suggestion for "What are you making?". */
+export function suggestedKind(analysis: any): FlowKind {
+  const e = analysis?.evidence ?? {};
+  if ((e.video?.shots ?? []).length || e.video) return 'reel';
+  return (e.slides ?? []).length > 1 ? 'carousel' : 'image';
+}
+/** Each format asks only the questions that apply to it. */
+export const KIND_QUESTIONS: Record<FlowKind, { title: string; outfit: boolean; sound: boolean; setting: string; text: string }> = {
+  reel: { title: 'Your reel: what should change?', outfit: true, sound: true, setting: 'Setting', text: 'Text on screen' },
+  carousel: { title: 'Your carousel: what should change?', outfit: false, sound: false, setting: 'Look and background', text: 'Words on the slides' },
+  image: { title: 'Your image: what should change?', outfit: true, sound: false, setting: 'Background', text: 'Words on the picture' },
+};

@@ -136,3 +136,22 @@ describe('research → create', () => {
     expect(isDataKeyFailure(500)).toBe(false); expect(isDataKeyFailure(undefined)).toBe(false);
   });
 });
+
+import { KIND_QUESTIONS, suggestedKind } from './create-flow';
+describe('questions per content type', () => {
+  it('asks a reel about outfit and sound, a carousel about neither, an image about outfit only', () => {
+    expect([KIND_QUESTIONS.reel.outfit, KIND_QUESTIONS.reel.sound]).toEqual([true, true]);
+    expect([KIND_QUESTIONS.carousel.outfit, KIND_QUESTIONS.carousel.sound]).toEqual([false, false]);
+    expect([KIND_QUESTIONS.image.outfit, KIND_QUESTIONS.image.sound]).toEqual([true, false]);
+  });
+  it('leaves outfit and sound out of a carousel plan', () => {
+    const plan = changeSummary(EMPTY_FLOW.changes, 'carousel');
+    expect(plan).not.toContain('outfit');
+    expect(plan).not.toContain('music');
+  });
+  it('suggests the format the original post already is', () => {
+    expect(suggestedKind({ evidence: { video: { shots: [{ start: 0, end: 4 }] } } })).toBe('reel');
+    expect(suggestedKind({ evidence: { slides: [{}, {}, {}] } })).toBe('carousel');
+    expect(suggestedKind({ evidence: { slides: [{}] } })).toBe('image');
+  });
+});
