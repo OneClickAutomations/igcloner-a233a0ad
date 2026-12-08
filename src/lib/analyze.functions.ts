@@ -292,6 +292,18 @@ export const analyzeInstagramPost = createServerFn({ method: "POST" })
     } catch {
       return { ok: false, limitReached: false, status: "failed", error: "The scraper connection was slow — Retry. No credits were taken.", data: null };
     }
+    // The same link already being analysed (a second tab, a double start) joins that job
+    // instead of opening and charging a second one.
+    const { data: inFlight } = await supabase
+      .from("analyses").select("id, analysis_stage, verifiedFrom:evidence->sourceAnalysisId" as any)
+      .eq("user_id", userId).eq("instagram_url", canonicalUrl).eq("analysis_status", "processing")
+      .gte("last_progress_at", new Date(Date.now() - 15 * 60 * 1000).toISOString())
+      .order("created_at", { ascending: false }).limit(5);
+    const running = ((inFlight ?? []) as any[]).find(a => !a.verifiedFrom && a.id !== data.analysisId);
+    if (running) {
+      const stage = (running.analysis_stage ?? null) as string | null;
+      return { ok: true, limitReached: false, error: null, status: "processing", analysisId: running.id, stage, label: stage ? STAGE_LABELS[stage as AnalysisStage] ?? null : null, data: null };
+    }
     const analysisId = data.analysisId ?? crypto.randomUUID();
     const { error: insErr } = await supabase.from("analyses").insert({
       id: analysisId, user_id: userId, instagram_url: canonicalUrl, post_type: classified.kind,

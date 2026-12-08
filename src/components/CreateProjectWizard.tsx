@@ -65,9 +65,14 @@ export function CreateProjectWizard() {
   const {data: writingSource} = useQuery({queryKey:['writing-source',state.analysisId],queryFn:()=>analysisFn({data:{id:state.analysisId ?? ''}}),enabled:!!state.analysisId && (step===1||step===3)});
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const closing = useRef(false);
+  const ownDraftId = useRef('');
   const current = useRef({ state, step }); current.current = { state, step };
   const patch = (p: Partial<CreationState>) => setState(s => ({ ...s, ...p }));
   useEffect(() => {
+    // Our own first autosave puts this draft's id in the address; the page already holds it,
+    // so reloading would remount the link box and could start the same analysis twice.
+    if (search.draftId && search.draftId === ownDraftId.current) return;
+    ownDraftId.current = '';
     let live = true;
     setReady(false);
     (async () => {
@@ -90,7 +95,7 @@ export function CreateProjectWizard() {
     setSaved('Saving…');
     const task = queue.current.catch(() => {}).then(() => saveFn({ data: { id, step: nextStep, state: nextState, title: nextState.title.trim() || 'Untitled project', completed } }));
     queue.current = task;
-    return task.then(() => { setSaved('Draft saved'); qc.invalidateQueries({ queryKey: ['creation-drafts'] }); if (!search.draftId && !closing.current) navigate({to:'/app',search:{draftId:id},replace:true}); }).catch(e => { setSaved('Not saved'); throw e; });
+    return task.then(() => { setSaved('Draft saved'); qc.invalidateQueries({ queryKey: ['creation-drafts'] }); if (!search.draftId && !closing.current) { ownDraftId.current = id; navigate({to:'/app',search:{draftId:id},replace:true}); } }).catch(e => { setSaved('Not saved'); throw e; });
   };
   useEffect(() => {
     if (!ready) return;
