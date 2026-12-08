@@ -143,13 +143,17 @@ export function CreateFlow() {
   const [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [saved, setSaved] = useState('');
   const [analyzing, setAnalyzing] = useState(false), [ideas, setIdeas] = useState(false), [autoUrl, setAutoUrl] = useState(''), [fullOpen, setFullOpen] = useState(false);
   const current = useRef(state); current.current = state;
-  const queue = useRef<Promise<unknown>>(Promise.resolve()), closing = useRef(false), hasDraftUrl = useRef(false);
+  const queue = useRef<Promise<unknown>>(Promise.resolve()), closing = useRef(false), hasDraftUrl = useRef(false), ownDraftId = useRef('');
   const patch = (p: Partial<FlowState>) => setState(s => ({ ...s, ...p }));
   const change = (p: Partial<FlowChanges>) => setState(s => ({ ...s, changes: { ...s.changes, ...p } }));
   const { data: sources = [] } = useQuery({ queryKey: ['creation-sources'], queryFn: () => sourcesFn(), enabled: ready && state.stepKey === 'start' });
   const { data: analysis } = useQuery({ queryKey: ['writing-source', state.analysisId], queryFn: () => analysisFn({ data: { id: state.analysisId ?? '' } }), enabled: !!state.analysisId });
 
   useEffect(() => {
+    // Our own first autosave puts this draft's id in the address. The page already holds that
+    // draft, so reloading it would restart a running analysis and unmount the link box mid-typing.
+    if (search.draftId && search.draftId === ownDraftId.current) return;
+    ownDraftId.current = '';
     let live = true; setReady(false);
     (async () => {
       try {
@@ -206,7 +210,7 @@ export function CreateFlow() {
     setSaved('Saving…');
     const task = queue.current.catch(() => {}).then(() => saveFn({ data: { id, step: draftStepNumber(next), state: next as unknown as Record<string, unknown>, title: String(title(next)).slice(0, 200), completed: false } }));
     queue.current = task;
-    return task.then(() => { setSaved('Draft saved'); qc.invalidateQueries({ queryKey: ['creation-drafts'] }); if (!hasDraftUrl.current && !closing.current) { hasDraftUrl.current = true; navigate({ to: '/create', search: { draftId: id }, replace: true }); } }).catch(e => { setSaved('Not saved'); throw e; });
+    return task.then(() => { setSaved('Draft saved'); qc.invalidateQueries({ queryKey: ['creation-drafts'] }); if (!hasDraftUrl.current && !closing.current) { hasDraftUrl.current = true; ownDraftId.current = id; navigate({ to: '/create', search: { draftId: id }, replace: true }); } }).catch(e => { setSaved('Not saved'); throw e; });
   };
   useEffect(() => {
     if (!ready) return;
