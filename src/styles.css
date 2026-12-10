@@ -647,9 +647,9 @@
 .dashboard-screen .dash-card button:hover { box-shadow: none; }
 .dashboard-screen .dash-card:has(.text-status-error):hover { box-shadow: none; }
 .dashboard-screen .text-xs { font-size: 14px; }
-.dashboard-delta { min-width: 0; max-width: 100%; color: var(--dash-status-ink); background: var(--dash-status-success); white-space: normal; line-height: 1.5; }
-.dashboard-delta-down { background: var(--dash-status-error); }
-.dashboard-delta-flat { background: var(--dash-status-warning); }
+.dashboard-delta { --delta: var(--color-status-success); min-width: 0; max-width: 100%; color: color-mix(in oklab, var(--delta) 62%, var(--foreground)); background: color-mix(in oklab, var(--delta) 12%, transparent); border: 1px solid color-mix(in oklab, var(--delta) 28%, transparent); font-variant-numeric: tabular-nums; letter-spacing: .01em; line-height: 1.5; }
+.dashboard-delta-down { --delta: var(--color-status-error); }
+.dashboard-delta-flat { --delta: var(--color-status-warning); }
 .dashboard-delta svg { flex-shrink: 0; }
 .dashboard-screen .dashboard-account .text-foreground\/75 { color: var(--dash-muted); }
 @media (min-width: 1440px) { .dashboard-hero h1 { font-size: 46px; } }

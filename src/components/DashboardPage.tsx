@@ -33,6 +33,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { HomeRecent } from "@/components/HomeRecent";
+import { StatDetails, type StatDetail } from "@/components/StatDetails";
 import { HomeResearch } from "@/components/HomeResearch";
 import { dismissAppInstall, isAppInstallHidden } from "@/lib/app-install";
 import { ensureAnalysisThumbnails } from "@/lib/analysis-thumbs.functions";
@@ -247,6 +248,7 @@ const TYPE_BADGE: Record<string, string> = {
 function DashboardPageInner() {
   const navigate = useNavigate();
   const [showGetApp, setShowGetApp] = useState(false);
+  const [detailId, setDetailId] = useState<"analyses" | "clones" | "saved" | "active" | null>(null);
   useEffect(() => {
     const update = () => setShowGetApp(!isAppInstallHidden());
     const onInstalled = () => {
@@ -394,8 +396,60 @@ function DashboardPageInner() {
     return { day: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }), count };
   });
 
+  // ── What "View details" opens for each number ─────────────
+  const dayRows = (list: string[], word: string) => {
+    const byDay = new Map<string, number>();
+    for (const iso of [...list].sort().reverse()) {
+      const k = new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+      byDay.set(k, (byDay.get(k) ?? 0) + 1);
+    }
+    return [...byDay.entries()].slice(0, 6).map(([day, n]) => ({ key: day, title: day, sub: `${n} ${word}${n === 1 ? "" : "s"}` }));
+  };
+  const monthPeriods = (list: string[]): StatDetail["periods"] => [
+    { label: "This month", value: countThisMonth(list, now) },
+    { label: "Last month", value: countPreviousMonth(list, now) },
+  ];
+  const closeDetail = () => setDetailId(null);
+  const detail: StatDetail | null =
+    detailId === "analyses" ? {
+      title: "Posts Analyzed", value: stats.posts, summary: "Every post you have broken down so far.",
+      periods: monthPeriods(dates.analyses), pill: <DeltaPill delta={analysesDelta} />,
+      series: chartSeries, seriesLabel: "Last 30 days", listTitle: "Latest posts",
+      rows: analyses.filter((a) => (a as any).analysis_status === "ready").slice(0, 6).map((a) => ({
+        key: a.id, title: `@${a.source_account || "unknown"}`,
+        sub: `${a.post_type || "Post"} · ${timeAgo(a.created_at)}`,
+        thumb: cachedThumbs[a.id] ?? proxiedImg(a.scraped_data?.displayUrl || a.scraped_data?.thumbnailUrl),
+        onOpen: () => { closeDetail(); navigate({ to: "/app", search: { analysisId: a.id } }); },
+      })),
+      emptyText: "No posts analyzed yet. Paste a link above to start.",
+      action: { label: "Analyze a new post", onClick: () => { closeDetail(); navigate({ to: "/create" }); } },
+    } : detailId === "clones" ? {
+      title: "Clones Generated", value: stats.clones, summary: "Content you made from the posts you analyzed.",
+      periods: monthPeriods(dates.clones), pill: <DeltaPill delta={clonesDelta} />,
+      series: dailySeries(dates.clones, 30, now), seriesLabel: "Last 30 days", listTitle: "Latest days you created",
+      rows: dayRows(dates.clones, "clone"),
+      emptyText: "Nothing made yet. Open a post and press Create.",
+      action: { label: "See everything in Library", onClick: () => { closeDetail(); navigate({ to: "/library" }); } },
+    } : detailId === "saved" ? {
+      title: "Saved Projects", value: stats.saved, summary: "Projects you saved to come back to.",
+      periods: monthPeriods(dates.saved), pill: <DeltaPill delta={savedDelta} />,
+      series: dailySeries(dates.saved, 30, now), seriesLabel: "Last 30 days", listTitle: "Latest days you saved",
+      rows: dayRows(dates.saved, "project"),
+      emptyText: "No saved projects yet. Your drafts are in Recent projects below.",
+      action: { label: "Open Library", onClick: () => { closeDetail(); navigate({ to: "/library" }); } },
+    } : detailId === "active" ? {
+      title: "Active Days", value: activeNow, summary: "Days in the last 30 on which you analyzed at least one post.",
+      periods: [{ label: "Last 30 days", value: activeNow }, { label: "30 days before", value: activePrev }],
+      pill: <DeltaPill delta={activeDelta} />,
+      series: chartSeries, seriesLabel: "Posts per day", listTitle: "Your latest active days",
+      rows: dayRows(dates.analyses, "post"),
+      emptyText: "No active days yet. Analyze a post to start your streak.",
+      action: { label: "Analyze a post today", onClick: () => { closeDetail(); navigate({ to: "/create" }); } },
+    } : null;
+
   return (
     <div className="dashboard-screen min-h-full">
+      <StatDetails detail={detail} onClose={closeDetail} />
       {/* Ambient colour clouds behind the whole dashboard (landing-page blob treatment) */}
 
       {/* Ambient gradient wash behind the header */}
@@ -447,28 +501,28 @@ function DashboardPageInner() {
           <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <StatTile
               icon={<Search className="h-5 w-5" />}
-              tone={{ t1: "purple", t2: "indigo" }} delta={analysesDelta} series={spark.analyses} id="analyses" onDetails={() => navigate({ to: "/app" })}
+              tone={{ t1: "purple", t2: "indigo" }} delta={analysesDelta} series={spark.analyses} id="analyses" onDetails={() => setDetailId("analyses")}
               label="Posts Analyzed"
               value={stats.posts}
               loading={loading}
             />
             <StatTile
               icon={<Copy className="h-5 w-5" />}
-              tone={{ t1: "pink", t2: "rose" }} delta={clonesDelta} series={spark.clones} id="clones" onDetails={() => navigate({ to: "/library" })}
+              tone={{ t1: "pink", t2: "rose" }} delta={clonesDelta} series={spark.clones} id="clones" onDetails={() => setDetailId("clones")}
               label="Clones Generated"
               value={stats.clones}
               loading={loading}
             />
             <StatTile
               icon={<FolderOpen className="h-5 w-5" />}
-              tone={{ t1: "purple", t2: "violet" }} delta={savedDelta} series={spark.saved} id="saved" onDetails={() => navigate({ to: "/library" })}
+              tone={{ t1: "purple", t2: "violet" }} delta={savedDelta} series={spark.saved} id="saved" onDetails={() => setDetailId("saved")}
               label="Saved Projects"
               value={stats.saved}
               loading={loading}
             />
             <StatTile
               icon={<Flame className="h-5 w-5" />}
-              tone={{ t1: "amber", t2: "orange" }} delta={activeDelta} series={spark.analyses} id="active" onDetails={() => navigate({ to: "/app" })}
+              tone={{ t1: "amber", t2: "orange" }} delta={activeDelta} series={spark.analyses} id="active" onDetails={() => setDetailId("active")}
               label="Active Days"
               value={activeNow}
               loading={loading}
