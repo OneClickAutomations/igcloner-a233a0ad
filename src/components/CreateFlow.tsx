@@ -3,7 +3,7 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Check, ChevronLeft, ChevronRight, Film, Image as ImageIcon, LayoutGrid, Lightbulb, Link2, Loader2, Save, Search, Sparkles, Wand2, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Film, MapPin, Mic, Music, ScanSearch, Type, User, Image as ImageIcon, LayoutGrid, Lightbulb, Link2, Loader2, Save, Search, Sparkles, Wand2, X } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
@@ -297,16 +297,15 @@ export function CreateFlow() {
   const ideaOnly = !state.analysisId && !!state.idea;
   const hookCard = (
             <ReviewCard title="Did we get the hook right?" icon={Sparkles}>
-              <div id="hook-confirmation" className="space-y-4">
-                <p className="text-sm font-semibold uppercase tracking-wide text-review-muted">{ideaOnly ? 'Here’s the hook this idea is built on' : 'Here’s the hook/twist we think makes this work'}</p>
-                <p className="break-words text-xl font-bold leading-snug">{state.hook.proposed ? `“${state.hook.proposed}”` : hookWriting ? 'Reading the breakdown…' : 'We could not put the hook into one sentence. Tell us what it is below.'}</p>
-                <p className="font-semibold">Is that right?</p>
-                <div className="flex flex-wrap gap-3">
-                  <Button size="lg" variant={state.hook.answer === 'yes' ? 'default' : 'outline'} aria-pressed={state.hook.answer === 'yes'} disabled={!state.hook.proposed} onClick={() => patch({ hook: { ...state.hook, answer: 'yes' } })}>{state.hook.answer === 'yes' && <Check className="size-5"/>}Yes</Button>
-                  <Button size="lg" variant={state.hook.answer === 'no' ? 'default' : 'outline'} aria-pressed={state.hook.answer === 'no'} onClick={() => patch({ hook: { ...state.hook, answer: 'no' } })}>{state.hook.answer === 'no' && <Check className="size-5"/>}No — it’s actually…</Button>
+              <div id="hook-confirmation" className="space-y-5">
+                <figure className="hook-quote"><figcaption className="beat-label">{ideaOnly ? 'The hook this idea is built on' : 'The twist we think makes this work'}</figcaption><blockquote className="mt-2 break-words text-xl font-bold leading-snug sm:text-2xl">{state.hook.proposed ? `“${state.hook.proposed}”` : hookWriting ? 'Reading the breakdown…' : 'We could not put the hook into one sentence. Tell us what it is below.'}</blockquote></figure>
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="w-full font-semibold sm:mr-1 sm:w-auto">Is that right?</p>
+                  <button type="button" className="hook-answer" aria-pressed={state.hook.answer === 'yes'} disabled={!state.hook.proposed} onClick={() => patch({ hook: { ...state.hook, answer: 'yes' } })}><Check className="size-4"/>Yes</button>
+                  <button type="button" className="hook-answer" aria-pressed={state.hook.answer === 'no'} onClick={() => patch({ hook: { ...state.hook, answer: 'no' } })}>No — it’s actually…</button>
                 </div>
                 {state.hook.answer === 'no' && <label className="block font-medium">What actually makes it work?<Textarea aria-label="The real hook" className="mt-2 min-h-24 text-base" placeholder="e.g. She tries to kick the bottles but misses and kicks the table, then celebrates anyway" value={state.hook.correction} onChange={e => patch({ hook: { ...state.hook, correction: e.target.value.slice(0, 300) } })}/></label>}
-                <p role="status" className={`text-sm ${hookConfirmed(state.hook) ? 'text-status-success' : 'text-review-muted'}`}>{hookConfirmed(state.hook) ? 'Confirmed. We’ll build everything around this.' : 'Answer this to continue. It is used in every step that follows.'}</p>
+                <p role="status" className={`flex items-center gap-2 text-sm ${hookConfirmed(state.hook) ? 'font-semibold text-status-success' : 'text-review-muted'}`}>{hookConfirmed(state.hook) && <Check className="size-4"/>}{hookConfirmed(state.hook) ? 'Confirmed. We’ll build everything around this.' : 'Answer this to continue. It is used in every step that follows.'}</p>
               </div>
             </ReviewCard>
   );
@@ -351,12 +350,14 @@ export function CreateFlow() {
         {state.stepKey === 'breakdown' && <>
           {!state.analysisId && state.idea ? hookCard : !analysis ? <p className="flex items-center gap-2 py-10"><Loader2 className="size-4 animate-spin"/>Loading the breakdown…</p> : <>
             {beats.length === 0 && <ReviewCard title="No shot-by-shot list was saved for this post" icon={Film}><p className="text-review-muted">Open the full analysis below to see everything we found.</p></ReviewCard>}
-            <ol aria-label="Beats in time order" className="grid gap-4 lg:grid-cols-2">{beats.map((b, i) => <li key={i} className="review-card !p-5">
-              <div className="mb-3 flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-primary/15 text-sm font-bold text-accent-primary">{i + 1}</span><span className="font-mono text-sm font-semibold tabular-nums">{b.range}</span>{b.cut && <span className="ml-auto rounded-full border border-border px-2.5 py-0.5 text-xs font-medium capitalize text-review-muted">{b.cut}</span>}</div>
-              <p className="break-words text-base font-semibold leading-snug">{b.happens || 'No description saved'}</p>
-              <dl className="mt-3 grid gap-2 text-sm">{([['On-screen text', b.text.length ? b.text.map(t => `“${t}”`).join(' / ') : 'None'], ['Spoken words', b.spoken || 'None'], ['Audio / music', b.audio], ['People', b.look], ['Setting', b.setting], ['Camera', b.camera]] as const).filter(r => r[1]).map(([k, v]) => <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2"><dt className="text-xs font-semibold uppercase tracking-wide text-review-muted">{k}</dt><dd className="break-words">{v}</dd></div>)}</dl>
+            {beats.length > 0 && <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{beats[0]?.range.startsWith('Slide') ? 'Slide by slide' : 'Shot by shot'}</h2><span className="beat-count">{beats.length} {beats[0]?.range.startsWith('Slide') ? (beats.length === 1 ? 'slide' : 'slides') : (beats.length === 1 ? 'shot' : 'shots')}</span></div>}
+            <ol aria-label="Beats in time order" className="grid gap-4 lg:grid-cols-2">{beats.map((b, i) => <li key={i} className="review-card beat-card">
+              <div className="flex items-center gap-3"><span className="beat-number">{i + 1}</span><span className="beat-time">{b.range}</span>{b.cut && !/^(none|n\/a)$/i.test(b.cut) && <span className="beat-cut">{b.cut}</span>}</div>
+              <p className="mt-4 break-words text-lg font-bold leading-snug">{b.happens || 'No description saved'}</p>
+              {b.text.length > 0 && <div className="mt-4"><p className="beat-label"><Type className="size-3.5"/>On-screen text</p><ul className="mt-2 flex flex-wrap gap-2">{b.text.map((t, n) => <li key={n} className="beat-quote">“{t}”</li>)}</ul></div>}
+              <dl className="beat-facts">{([['Spoken words', b.spoken, Mic], ['Audio / music', b.audio, Music], ['People', b.look.split(' · ').filter(v => !/^(none|unclear|unknown|n\/a)$/i.test(v.trim())).join(' · '), User], ['Setting', b.setting, MapPin], ['Camera', b.camera, Camera]] as const).filter(r => r[1]).map(([k, v, Icon]) => <div key={k} className="beat-fact"><span className="beat-fact-icon"><Icon className="size-4"/></span><div className="min-w-0"><dt className="beat-label">{k}</dt><dd className="mt-0.5 break-words text-[15px] leading-relaxed">{v}</dd></div></div>)}</dl>
             </li>)}</ol>
-            <details className="review-card" onToggle={e => setFullOpen((e.target as HTMLDetailsElement).open)}><summary className="cursor-pointer text-base font-semibold">See the full analysis</summary>{fullOpen && state.analysisId && <div className="mt-5"><AppPage key={state.analysisId} embedded sourceAnalysisId={state.analysisId}/></div>}</details>
+            <details className="review-card group !p-5" onToggle={e => setFullOpen((e.target as HTMLDetailsElement).open)}><summary className="flex cursor-pointer list-none items-center gap-4 [&::-webkit-details-marker]:hidden"><span className="beat-fact-icon !size-11 !rounded-xl"><ScanSearch className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-lg font-bold">See the full analysis</span><span className="mt-0.5 block text-sm text-review-muted">Scores, numbers and everything else we found.</span></span><ChevronDown className="size-5 shrink-0 text-review-muted transition-transform group-open:rotate-180"/></summary>{fullOpen && state.analysisId && <div className="mt-5 border-t border-review-border pt-5"><AppPage key={state.analysisId} embedded sourceAnalysisId={state.analysisId}/></div>}</details>
             {hookCard}
           </>}
         </>}
