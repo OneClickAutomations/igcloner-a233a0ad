@@ -39,7 +39,7 @@ const KINDS = [
 ] as const;
 const HELP: Record<StepKey, string> = {
   start: 'Paste a post link or find an idea.',
-  breakdown: 'This is what happens in the post, in order. Confirm what makes it work before you go on.',
+  breakdown: 'Choose what you want to create, then confirm the hook below.',
   yours: 'Pick what you’re making, then answer a few quick questions for it.',
   stills: 'We draw a start and an end picture for each shot. Tap “Looks good” on each one, or redo it with a note.',
   animate: 'Turn your approved pictures into moving shots. The total is shown before anything runs, and you can redo any single shot.',
@@ -331,6 +331,10 @@ export function CreateFlow() {
       {state.stepKey !== 'start' && <p className="mb-5 max-w-3xl text-base leading-relaxed text-review-muted">{HELP[state.stepKey]}</p>}
 
       <section className="min-h-64 space-y-6">
+        {(state.stepKey === 'breakdown' || state.stepKey === 'yours') && (state.analysisId || state.idea) && <ReviewCard title="What are you making?" icon={Wand2}>
+          <div role="radiogroup" aria-label="What are you making?" className="grid grid-cols-3 gap-2 sm:gap-4">{KINDS.map(k => <Button key={k.id} type="button" role="radio" aria-checked={state.kind === k.id} variant="outline" disabled={!!state.projectId} className={`wizard-choice !min-h-28 !gap-2 !p-3 sm:!min-h-44 sm:!gap-4 sm:!p-6 ${state.kind === k.id ? 'wizard-selected' : ''}`} onClick={() => patch({ kind: k.id, kindPicked: true })}><span className="flex w-full items-center justify-between"><k.Icon className="size-6 shrink-0 text-review-accent"/>{analysis && suggestedKind(analysis) === k.id && state.kind !== k.id && <span className="hidden text-xs font-semibold text-review-muted sm:inline">Same as the original</span>}{state.kind === k.id && <Check className="size-4 shrink-0 text-review-accent sm:size-5"/>}</span><span className="text-sm font-bold sm:text-xl">{k.label}</span><span className="hidden text-sm font-normal leading-relaxed text-review-muted sm:block">{k.note}</span></Button>)}</div>
+          {state.projectId && <p className="mt-4 text-sm text-review-muted">The format is set for this project. Start a new one from Create to make something else.</p>}
+        </ReviewCard>}
         {state.stepKey === 'start' && <>
           {state.idea && !state.analysisId && <div role="status" className="review-card flex flex-wrap items-center gap-3 !p-5"><Lightbulb className="size-5 shrink-0 text-review-accent"/><p className="min-w-0 flex-1 break-words"><span className="font-semibold">Idea selected:</span> {state.idea.title || state.idea.hook}. Press Next to continue, or paste a post link below to model it on a real post.</p><Button variant="outline" aria-label="Remove this idea" disabled={!!state.projectId} onClick={() => patch({ idea: undefined, title: '', hook: { proposed: '', correction: '' }, changes: { ...state.changes, note: '' } })}><X className="size-4"/>Remove</Button></div>}
           <ReviewCard title="Paste an Instagram or Facebook link" icon={Link2}>
@@ -364,10 +368,6 @@ export function CreateFlow() {
         </>}
 
         {state.stepKey === 'yours' && (state.analysisId || state.idea) && <>
-          <ReviewCard title="What are you making?" icon={Wand2}>
-            <div role="radiogroup" aria-label="What are you making?" className="grid gap-4 sm:grid-cols-3">{KINDS.map(k => <Button key={k.id} type="button" role="radio" aria-checked={state.kind === k.id} variant="outline" disabled={!!state.projectId} className={`wizard-choice ${state.kind === k.id ? 'wizard-selected' : ''}`} onClick={() => patch({ kind: k.id, kindPicked: true })}><span className="flex w-full items-center justify-between"><k.Icon className="size-6 text-review-accent"/>{analysis && suggestedKind(analysis) === k.id && state.kind !== k.id && <span className="text-xs font-semibold text-review-muted">Same as the original</span>}{state.kind === k.id && <Check className="size-5 text-review-accent"/>}</span><span className="text-xl font-bold">{k.label}</span><span className="text-sm font-normal leading-relaxed text-review-muted">{k.note}</span></Button>)}</div>
-            {state.projectId && <p className="mt-4 text-sm text-review-muted">The format is set for this project. Start a new one from Create to make something else.</p>}
-          </ReviewCard>
           {state.idea && <ReviewCard title="From your research idea" icon={Lightbulb}><IdeaSummary idea={state.idea}/><p className="mt-4 text-sm text-review-muted">These words are in your notes below and will already be filled in on the Publish step.</p></ReviewCard>}
           {!state.analysisId ? <ReviewCard title="Your notes" icon={Wand2}><div className="space-y-5">
             {state.kind === 'reel' && <Group title="Sound"><Chips label="Sound" value={state.changes.sound} options={[{ id: 'music', label: 'New music' }, { id: 'voiceover', label: 'Voiceover' }, { id: 'none', label: 'None' }]} onChange={sound => change({ sound })}/></Group>}
@@ -395,7 +395,7 @@ export function CreateFlow() {
       <footer className="review-card wizard-footer sticky bottom-3 z-30 mt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {nextBlocker && <p className="wizard-nav-hint">{nextBlocker}</p>}
         <Button variant="outline" size="lg" className="wizard-nav" disabled={index === 0 || busy} onClick={() => go(steps[index - 1] as StepKey)}><ChevronLeft className="size-4"/>Back</Button>
-        {nextKey ? <Button size="lg" className="wizard-nav" disabled={busy || !!nextBlocker} onClick={() => go(nextKey)}>{busy ? <Loader2 className="size-4 animate-spin"/> : null}Next<ChevronRight className="size-4"/></Button>
+        {nextKey ? <Button size="lg" className="wizard-nav" disabled={busy || !!nextBlocker} onClick={() => go(nextKey)}>{busy ? <Loader2 className="size-4 animate-spin"/> : null}{state.stepKey === 'breakdown' ? `Customize ${state.kind === 'image' ? 'image' : state.kind}` : 'Next'}<ChevronRight className="size-4"/></Button>
           : <Button size="lg" className="wizard-nav" disabled={busy} onClick={close}><Check className="size-4"/>Done</Button>}
       </footer>
     </div>
