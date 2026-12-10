@@ -313,13 +313,14 @@ export function CreateFlow() {
   return <div className="review-screen creation-wizard create-flow min-h-full">
     <div className="wizard-container mx-auto max-w-6xl px-4 py-6 text-base sm:px-8">
       <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <div className="min-w-0"><p className="mb-1 text-sm font-medium text-review-muted">Create · Step {index + 1} of {steps.length}</p><h1 className="text-3xl font-bold sm:text-[40px] sm:leading-tight">{stepLabel(state.kind, state.stepKey)}</h1></div>
-        <div className="flex items-center gap-3">{saved && <span role="status" className="hidden text-sm text-review-muted sm:inline">{saved}</span>}<Button variant="outline" aria-label="Save and close" disabled={busy} onClick={close}><Save className="size-4"/><span className="hidden sm:inline">Save and close</span></Button></div>
+        <div className="min-w-0"><p className="mb-1 text-sm font-medium text-review-muted">Create · Step {index + 1} of {steps.length}</p><h1 className="break-words text-3xl font-bold sm:text-[40px] sm:leading-tight">{stepLabel(state.kind, state.stepKey)}</h1></div>
+        <div className="flex shrink-0 items-center gap-3">{saved && <span role="status" className="hidden whitespace-nowrap text-sm text-review-muted lg:inline">{saved}</span>}<Button variant="outline" aria-label="Save and close" disabled={busy} onClick={close}><Save className="size-4"/><span className="hidden sm:inline">Save and close</span></Button></div>
       </div>
 
       <nav aria-label="Progress" className="review-card wizard-progress mb-6">
         <div className="wizard-progress-track" role="progressbar" aria-label="Create progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1}><div className="wizard-progress-fill" style={{ width: `${Math.round(((index + 1) / steps.length) * 100)}%` }}/></div>
-        <ol aria-label="Create steps" className="mt-4 hidden gap-2 sm:grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>{steps.map((key, i) => {
+        <p className="wizard-progress-note xl:hidden"><span><strong>{Math.round(((index + 1) / steps.length) * 100)}%</strong> done</span>{nextKey && <span className="min-w-0 truncate">Next: {stepLabel(state.kind, nextKey)}</span>}</p>
+        <ol aria-label="Create steps" className="mt-4 hidden gap-2 xl:grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>{steps.map((key, i) => {
           const done = i < index, cur = i === index, open = i <= index || !stepBlocker(state, key);
           return <li key={key} aria-current={cur ? 'step' : undefined}><button type="button" disabled={busy || !open || cur} onClick={() => go(key)} className="flex w-full flex-col items-start gap-2 text-left disabled:cursor-default">
             <span className={`grid size-9 place-items-center rounded-full text-sm font-bold ${cur ? 'bg-gradient-to-br from-accent-primary to-accent-secondary text-primary-foreground shadow-lg' : done ? 'bg-status-success/15 text-status-success' : 'bg-muted text-muted-foreground'}`}>{done ? <Check className="size-4"/> : i + 1}</span>
@@ -391,13 +392,11 @@ export function CreateFlow() {
         {state.stepKey === 'publish' && state.projectId && (state.kind === 'reel' ? <FilmPublishScreen projectId={state.projectId} draftId={id} returnBase="/create" onSaveDraft={close}/> : <ReviewAndPublish wizard projectId={state.projectId}/>)}
       </section>
 
-      <footer className="review-card sticky bottom-3 z-30 mt-6 flex items-center justify-between gap-3 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+      <footer className="review-card wizard-footer sticky bottom-3 z-30 mt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {nextBlocker && <p className="wizard-nav-hint">{nextBlocker}</p>}
         <Button variant="outline" size="lg" className="wizard-nav" disabled={index === 0 || busy} onClick={() => go(steps[index - 1] as StepKey)}><ChevronLeft className="size-4"/>Back</Button>
-        <div className="flex min-w-0 items-center justify-end gap-3">
-          {nextBlocker && <span className="wizard-nav-hint max-w-[14rem] text-right text-sm font-medium text-muted-foreground">{nextBlocker}</span>}
-          {nextKey ? <Button size="lg" className="wizard-nav" disabled={busy || !!nextBlocker} onClick={() => go(nextKey)}>{busy ? <Loader2 className="size-4 animate-spin"/> : null}Next<ChevronRight className="size-4"/></Button>
-            : <Button size="lg" className="wizard-nav" disabled={busy} onClick={close}><Check className="size-4"/>Done</Button>}
-        </div>
+        {nextKey ? <Button size="lg" className="wizard-nav" disabled={busy || !!nextBlocker} onClick={() => go(nextKey)}>{busy ? <Loader2 className="size-4 animate-spin"/> : null}Next<ChevronRight className="size-4"/></Button>
+          : <Button size="lg" className="wizard-nav" disabled={busy} onClick={close}><Check className="size-4"/>Done</Button>}
       </footer>
     </div>
   </div>;
