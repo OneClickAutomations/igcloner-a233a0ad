@@ -4,10 +4,43 @@ import {
   countPreviousMonth,
   countThisMonth,
   dailySeries,
+  dashboardContent,
   monthDelta,
 } from "./dashboard-metrics";
 
 const NOW = new Date(2026, 10, 15, 12, 0, 0); // Nov 15 2026, local noon
+
+describe('Create dashboard totals', () => {
+  const date = '2026-11-10T12:00:00Z';
+  it('includes generated images, carousels and reels alongside legacy clones', () => {
+    const result = dashboardContent([{ id: 'c', analysis_id: 'a', created_at: date }], [], [
+      { id: 'image', format: 'image', created_at: date, media: [{ url: '/image.jpg', type: 'image' }] },
+      { id: 'carousel', format: 'carousel', created_at: date, media: [{ url: '/one.jpg', type: 'image' }, { url: '/two.jpg', type: 'image' }] },
+      { id: 'reel', format: 'film', created_at: date, media: [{ url: '/reel.mp4', type: 'video' }] },
+      { id: 'unmade', thumbnail: '/source.jpg', media: [] },
+    ], []);
+    expect(result.generated).toHaveLength(4);
+    expect(countThisMonth(result.generated.map(r => r.date), NOW)).toBe(4);
+    expect(result.generated.some(r => r.projectId === 'unmade')).toBe(false);
+  });
+  it('includes standalone Create drafts and counts a linked draft/project only once', () => {
+    const result = dashboardContent([], [{ id: 'bookmark', analysis_id: 'a', created_at: date }],
+      [{ id: 'p', created_at: date }, { id: 'p', created_at: date }], [
+        { id: 'linked', title: 'Linked', updated_at: date, state: { projectId: 'p', flow: 'v3' } },
+        { id: 'draft', title: 'New idea', updated_at: date, state: { flow: 'v3', kind: 'image' } },
+      ]);
+    expect(result.saved).toHaveLength(3);
+    expect(result.saved.filter(r => r.projectId === 'p')).toHaveLength(1);
+    expect(result.saved.find(r => r.draftId === 'draft')?.guided).toBe(true);
+    expect(result.generated).toHaveLength(0);
+  });
+  it('uses project creation dates rather than edits for monthly comparisons', () => {
+    const result = dashboardContent([], [], [{ id: 'p', created_at: '2026-10-10T12:00:00Z', updated_at: date,
+      media: [{ url: '/image.jpg', type: 'image' }] }], []);
+    expect(countThisMonth(result.generated.map(r => r.date), NOW)).toBe(0);
+    expect(countPreviousMonth(result.generated.map(r => r.date), NOW)).toBe(1);
+  });
+});
 
 describe("monthDelta", () => {
   it("previous month zero with current activity → 'New', never Infinity/NaN", () => {

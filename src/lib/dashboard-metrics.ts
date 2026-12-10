@@ -99,3 +99,66 @@ export function activeDays(
 ): number {
   return dailySeries(dates, days, now).filter((n) => n > 0).length;
 }
+
+export interface DashboardProject {
+  id: string;
+  title?: string | null;
+  format?: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+  thumbnail?: string;
+  media?: { url: string; type: string }[];
+}
+export interface DashboardDraft {
+  id: string;
+  title: string;
+  updated_at: string;
+  state: unknown;
+}
+export interface DashboardContentRow {
+  key: string;
+  title: string;
+  date: string | null;
+  format: string;
+  thumbnail?: string;
+  projectId?: string;
+  draftId?: string;
+  analysisId?: string;
+  guided?: boolean;
+}
+
+/** Keep legacy content, include Create output, and count a draft/project pair only once. */
+export function dashboardContent(
+  clones: { id: string; created_at: string | null; analysis_id: string; hook?: string | null }[],
+  saved: { id: string; created_at: string | null; analysis_id: string; title?: string | null }[],
+  projects: DashboardProject[],
+  drafts: DashboardDraft[],
+) {
+  const uniqueProjects = [...new Map(projects.map(p => [p.id, p])).values()];
+  const projectIds = new Set(uniqueProjects.map(p => p.id));
+  const projectRow = (p: DashboardProject): DashboardContentRow => ({
+    key: `project:${p.id}`, title: p.title || 'Untitled project',
+    date: p.created_at ?? p.updated_at ?? null, format: p.format === 'film' ? 'reel' : p.format || 'Project',
+    projectId: p.id, ...(p.thumbnail ? { thumbnail: p.thumbnail } : {}),
+  });
+  const generated: DashboardContentRow[] = [
+    ...clones.map(c => ({ key: `clone:${c.id}`, title: c.hook || 'Generated clone', date: c.created_at, format: 'Copy', analysisId: c.analysis_id })),
+    ...uniqueProjects.filter(p => p.media?.some(m => !!m.url && (m.type === 'image' || m.type === 'video'))).map(projectRow),
+  ];
+  const savedRows: DashboardContentRow[] = [
+    ...saved.map(s => ({ key: `saved:${s.id}`, title: s.title || 'Saved post', date: s.created_at, format: 'Saved post', analysisId: s.analysis_id })),
+    ...uniqueProjects.map(projectRow),
+  ];
+  const seenDrafts = new Set<string>();
+  for (const d of drafts) {
+    const state = d.state && typeof d.state === 'object' ? d.state as Record<string, unknown> : {};
+    const projectId = typeof state['projectId'] === 'string' ? state['projectId'] : '';
+    const key = projectId ? `project:${projectId}` : `draft:${d.id}`;
+    if (projectIds.has(projectId) || seenDrafts.has(key)) continue;
+    seenDrafts.add(key);
+    savedRows.push({ key, title: d.title || 'Untitled project', date: d.updated_at,
+      format: String(state['kind'] ?? state['format'] ?? 'Draft'), draftId: d.id, guided: state['flow'] === 'v3' });
+  }
+  const latest = (a: DashboardContentRow, b: DashboardContentRow) => (b.date ?? '').localeCompare(a.date ?? '');
+  return { generated: generated.sort(latest), saved: savedRows.sort(latest) };
+}

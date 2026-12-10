@@ -37,6 +37,7 @@ import { StatDetails, type StatDetail } from "@/components/StatDetails";
 import { HomeResearch } from "@/components/HomeResearch";
 import { dismissAppInstall, isAppInstallHidden } from "@/lib/app-install";
 import { ensureAnalysisThumbnails } from "@/lib/analysis-thumbs.functions";
+import { listContentLibrary } from "@/lib/content-library.functions";
 import {
   Area,
   AreaChart,
@@ -51,6 +52,8 @@ import {
   countPreviousMonth,
   countThisMonth,
   dailySeries,
+  dashboardContent,
+  type DashboardContentRow,
   monthDelta,
   type MonthDelta,
 } from "@/lib/dashboard-metrics";
@@ -274,6 +277,8 @@ function DashboardPageInner() {
   const [openingAnalysis, setOpeningAnalysis] = useState(false);
   const [firstName, setFirstName] = useState<string>("");
   const [stats, setStats] = useState({ posts: 0, clones: 0, saved: 0 });
+  const [contentRows, setContentRows] = useState<{ generated: DashboardContentRow[]; saved: DashboardContentRow[] }>({ generated: [], saved: [] });
+  const loadLibrary = useServerFn(listContentLibrary);
   // created_at dates per metric, used for real deltas and sparklines.
   const [dates, setDates] = useState<{ analyses: string[]; clones: string[]; saved: string[] }>({
     analyses: [],
@@ -302,7 +307,7 @@ function DashboardPageInner() {
         queryKey: ["dashboard-analyses", uid],
         staleTime: 30_000,
         queryFn: async () => {
-          const [analysisRes, clonesRes, savedRes] = await Promise.all([
+          const [analysisRes, clonesRes, savedRes, draftRes, library] = await Promise.all([
             supabase
       .from("analyses")
       .select("id, instagram_url, post_type, source_account, performance_score, created_at, scraped_data, analysis_status")
@@ -310,13 +315,16 @@ function DashboardPageInner() {
       // Failed runs are hidden; in-progress runs show with an "Analyzing" chip.
       .neq("analysis_status", "failed")
       .order("created_at", { ascending: false }),
-            supabase.from("clones").select("created_at").eq("user_id", uid),
-            supabase.from("saved_projects").select("created_at").eq("user_id", uid),
+            supabase.from("clones").select("id, created_at, analysis_id, hook").eq("user_id", uid),
+            supabase.from("saved_projects").select("id, created_at, analysis_id, title").eq("user_id", uid),
+            supabase.from("creation_drafts").select("id, title, updated_at, state").eq("user_id", uid),
+            queryClient.fetchQuery({ queryKey: ['dashboard-library', uid], queryFn: () => loadLibrary(), staleTime: 30_000 }),
           ]);
           if (analysisRes.error) throw analysisRes.error;
           if (clonesRes.error) throw clonesRes.error;
           if (savedRes.error) throw savedRes.error;
-          return { data: analysisRes.data, clonesRes, savedRes };
+          if (draftRes.error) throw draftRes.error;
+          return { data: analysisRes.data, clonesRes, savedRes, draftRes, library };
         },
       });
     } catch {
@@ -324,7 +332,7 @@ function DashboardPageInner() {
       setLoading(false);
       return;
     }
-    const { data, clonesRes, savedRes } = result;
+    const { data, clonesRes, savedRes, draftRes, library } = result;
 
 
     setAnalyses(data || []);
@@ -342,14 +350,16 @@ function DashboardPageInner() {
 
     const readyRows = (data ?? []).filter((a: any) => a.analysis_status === "ready");
     const analysisDates = readyRows.map((a) => a.created_at).filter(Boolean) as string[];
-    const cloneDates = (clonesRes.data ?? []).map((c: any) => c.created_at).filter(Boolean) as string[];
-    const savedDates = (savedRes.data ?? []).map((s: any) => s.created_at).filter(Boolean) as string[];
+    const content = dashboardContent(clonesRes.data ?? [], savedRes.data ?? [], library.items, draftRes.data ?? []);
+    setContentRows(content);
+    const cloneDates = content.generated.flatMap(c => c.date ? [c.date] : []);
+    const savedDates = content.saved.flatMap(s => s.date ? [s.date] : []);
     setDates({ analyses: analysisDates, clones: cloneDates, saved: savedDates });
 
     setStats({
       posts: readyRows.length,
-      clones: cloneDates.length,
-      saved: savedDates.length,
+      clones: content.generated.length,
+      saved: content.saved.length,
     });
     setLoading(false);
   }
@@ -410,6 +420,15 @@ function DashboardPageInner() {
     { label: "Last month", value: countPreviousMonth(list, now) },
   ];
   const closeDetail = () => setDetailId(null);
+  const projectDetails = (rows: DashboardContentRow[]): StatDetail['rows'] => rows.slice(0, 6).map(r => ({
+    key: r.key, title: r.title, sub: `${r.format} · ${timeAgo(r.date)}`, ...(r.thumbnail ? { thumb: r.thumbnail } : {}),
+    onOpen: () => {
+      closeDetail();
+      if (r.draftId) navigate({ to: r.guided ? '/create' : '/app', search: { draftId: r.draftId } });
+      else if (r.projectId) navigate({ to: '/library', search: { projectId: r.projectId } });
+      else if (r.analysisId) navigate({ to: '/app', search: { analysisId: r.analysisId } });
+    },
+  }));
   const detail: StatDetail | null =
     detailId === "analyses" ? {
       title: "Posts Analyzed", value: stats.posts, summary: "Every post you have broken down so far.",
@@ -424,18 +443,18 @@ function DashboardPageInner() {
       emptyText: "No posts analyzed yet. Paste a link above to start.",
       action: { label: "Analyze a new post", onClick: () => { closeDetail(); navigate({ to: "/create" }); } },
     } : detailId === "clones" ? {
-      title: "Clones Generated", value: stats.clones, summary: "Content you made from the posts you analyzed.",
+      title: "Clones Generated", value: stats.clones, summary: "Your generated copy, images, carousels and reels, including content made in Create.",
       periods: monthPeriods(dates.clones), pill: <DeltaPill delta={clonesDelta} />,
-      series: dailySeries(dates.clones, 30, now), seriesLabel: "Last 30 days", listTitle: "Latest days you created",
-      rows: dayRows(dates.clones, "clone"),
+      series: dailySeries(dates.clones, 30, now), seriesLabel: "Last 30 days", listTitle: "Latest content",
+      rows: projectDetails(contentRows.generated),
       emptyText: "Nothing made yet. Open a post and press Create.",
       action: { label: "See everything in Library", onClick: () => { closeDetail(); navigate({ to: "/library" }); } },
     } : detailId === "saved" ? {
-      title: "Saved Projects", value: stats.saved, summary: "Projects you saved to come back to.",
+      title: "Saved Projects", value: stats.saved, summary: "Your saved posts, projects and Create drafts. A project and its draft count once.",
       periods: monthPeriods(dates.saved), pill: <DeltaPill delta={savedDelta} />,
-      series: dailySeries(dates.saved, 30, now), seriesLabel: "Last 30 days", listTitle: "Latest days you saved",
-      rows: dayRows(dates.saved, "project"),
-      emptyText: "No saved projects yet. Your drafts are in Recent projects below.",
+      series: dailySeries(dates.saved, 30, now), seriesLabel: "Last 30 days", listTitle: "Latest projects",
+      rows: projectDetails(contentRows.saved),
+      emptyText: "No saved projects yet. Press Create to start one.",
       action: { label: "Open Library", onClick: () => { closeDetail(); navigate({ to: "/library" }); } },
     } : detailId === "active" ? {
       title: "Active Days", value: activeNow, summary: "Days in the last 30 on which you analyzed at least one post.",
