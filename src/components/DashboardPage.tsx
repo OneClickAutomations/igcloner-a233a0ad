@@ -157,14 +157,16 @@ function Sparkline({ data, id }: { data: number[]; id: string }) {
 // flat = neutral, new = "New" badge when the previous month was zero.
 function DeltaPill({ delta }: { delta: MonthDelta }) {
   if (delta.kind === "none") return null;
+  // The comparison words sit beside the pill so it never outgrows a narrow card.
+  const short = delta.label.replace(" vs last month", "");
   return (
     <span
-      className={`dashboard-delta dashboard-delta-${delta.kind} inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold`}
+      className={`dashboard-delta shrink-0 dashboard-delta-${delta.kind} inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold`}
     >
       {delta.kind === "up" && <TrendingUp className="h-3 w-3" />}
       {delta.kind === "down" && <TrendingDown className="h-3 w-3" />}
       {delta.kind === "flat" && <Minus className="h-3 w-3" />}
-      {delta.label}
+      {short}
     </span>
   );
 }
@@ -195,7 +197,7 @@ function StatTile({
     <div className="stat-card min-w-0 flex flex-col p-5 sm:p-6" style={toneStyle(tone)}>
       <div className="flex items-center gap-2">
         <span className="tone-icon flex h-9 w-9 items-center justify-center rounded-lg [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
-        <span className="min-w-0 flex-1 text-sm font-bold leading-relaxed text-foreground">{label}</span>
+        <span className="min-w-0 flex-1 text-sm font-bold leading-snug text-foreground">{label}</span>
         <span className="dashboard-help relative shrink-0" tabIndex={0} aria-label={`About ${label}`}>
           <CircleHelp className="h-4 w-4 text-muted-foreground" />
           <span role="tooltip">{id === "analyses" ? "Completed post analyses. Open one below to decide what to recreate." : id === "clones" ? "Clones you have generated. Compare this with analyses to see how often research becomes content." : id === "saved" ? "Projects you have saved. Open Projects to continue your work." : "Days with a completed analysis in the last 30 days. Use this to track a consistent research habit."}</span>
@@ -212,6 +214,7 @@ function StatTile({
       {(delta.kind !== "none" || series.some((v) => v > 0)) ? (
       <div className="dashboard-stat-trend mt-3 flex items-center gap-3">
         <DeltaPill delta={delta} />
+        {delta.label.endsWith(" vs last month") && <span className="text-xs text-muted-foreground">vs last month</span>}
         <div className="min-w-0 flex-1">
           <Sparkline data={series} id={id} />
         </div>
@@ -219,7 +222,7 @@ function StatTile({
       ) : (
         <p className="mt-2 text-sm text-muted-foreground">All time</p>
       )}
-      <Button variant="link" onClick={onDetails} className="dashboard-detail mt-3 h-auto justify-start p-0">View details <ArrowRight className="h-4 w-4" /></Button>
+      <Button variant="link" onClick={onDetails} className="dashboard-detail mt-auto h-auto justify-start p-0 pt-3">View details <ArrowRight className="h-4 w-4" /></Button>
     </div>
   );
 }
@@ -466,7 +469,7 @@ function DashboardPageInner() {
             <StatTile
               icon={<Flame className="h-5 w-5" />}
               tone={{ t1: "amber", t2: "orange" }} delta={activeDelta} series={spark.analyses} id="active" onDetails={() => navigate({ to: "/app" })}
-              label="Active Days · 30d"
+              label="Active Days"
               value={activeNow}
               loading={loading}
             />
