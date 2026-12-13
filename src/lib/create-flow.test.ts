@@ -155,3 +155,48 @@ describe('questions per content type', () => {
     expect(suggestedKind({ evidence: { slides: [{}] } })).toBe('image');
   });
 });
+
+import { carouselBrief, sourceScreenWords, sourceSlideWords, splitSlideText } from './create-flow';
+import { linkProblem, linkProblemHelp } from './source-ingest';
+
+describe('carousel uses the Make it yours answers', () => {
+  it('falls back to the saved answers and hook when the studio box is empty', () => {
+    expect(carouselBrief('', { angle: 'We’ll recreate this with: the same words.', confirmedHook: 'She misses the bottle' })).toBe('The key moment that must land: She misses the bottle. We’ll recreate this with: the same words.');
+    expect(carouselBrief(undefined, { confirmedHook: 'She misses the bottle' })).toBe('The key moment that must land: She misses the bottle.');
+  });
+  it('what the owner typed in the studio wins', () => {
+    expect(carouselBrief('Focus on founders', { angle: 'old', confirmedHook: 'hook' })).toBe('Focus on founders');
+  });
+  it('a long note is cut to fit with the hook kept first, never rejected', () => {
+    const brief = carouselBrief('', { angle: `The key moment that must land: the twist. ${'x'.repeat(3000)}`, confirmedHook: 'the twist' });
+    expect(brief.length).toBe(2000);
+    expect(brief.startsWith('The key moment that must land: the twist.')).toBe(true);
+  });
+  it('Keep words takes the source slide text word for word', () => {
+    const words = sourceSlideWords({ slides: [{ exactText: 'STOP SCROLLING\nThis changes everything' }, { exactText: '' }, { exactText: 'Save this post' }] });
+    expect(words).toEqual([{ headline: 'STOP SCROLLING', body: 'This changes everything' }, { headline: '', body: '' }, { headline: 'Save this post', body: '' }]);
+    expect(sourceSlideWords({ slides: [{ exactText: '' }, { exactText: '' }] })).toEqual([]);
+    expect(splitSlideText('one line only')).toEqual({ headline: 'one line only', body: '' });
+  });
+  it('a video source keeps its on-screen words, in order, each once', () => {
+    expect(sourceScreenWords({ scenes: [{ onScreenText: [{ text: 'MOM' }, { text: 'BILLS' }] }, { onScreenText: 'none' }, { onScreenText: [{ text: 'BILLS' }, 'RENT'] }] })).toEqual(['MOM', 'BILLS', 'RENT']);
+  });
+});
+
+describe('links that are not one post', () => {
+  it('a profile link (with a query string) is recognised as a profile', () => {
+    expect(linkProblem('https://www.instagram.com/some.handle?igsh=abc123')).toEqual({ kind: 'profile', handle: 'some.handle' });
+    expect(linkProblem('instagram.com/some_handle/reels/')).toEqual({ kind: 'profile', handle: 'some_handle' });
+    expect(linkProblemHelp({ kind: 'profile', handle: 'some.handle' }).title).toContain('@some.handle');
+  });
+  it('story links are recognised', () => {
+    expect(linkProblem('https://www.instagram.com/stories/handle/3401234567/')).toEqual({ kind: 'story', handle: 'handle' });
+  });
+  it('post, reel and share links are let through', () => {
+    for (const url of ['https://www.instagram.com/reel/DgLrJ51RzHW/?x=1', 'https://www.instagram.com/p/DfNangbBYRX/', 'https://www.instagram.com/handle/p/DfNangbBYRX/', 'https://www.instagram.com/reels/DgLrJ51RzHW/', 'https://www.instagram.com/share/reel/abc', 'https://www.facebook.com/reel/123456789']) expect(linkProblem(url)).toBeNull();
+  });
+  it('a page with no post in it is not treated as a profile', () => {
+    expect(linkProblem('https://www.instagram.com/explore/')).toEqual({ kind: 'not_a_post' });
+    expect(linkProblem('https://www.instagram.com/reels/')).toEqual({ kind: 'not_a_post' });
+  });
+});

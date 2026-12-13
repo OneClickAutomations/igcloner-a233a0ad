@@ -16,6 +16,9 @@ import {
   scrapeFailure,
   srtToText,
   ScrapeError,
+  linkProblem,
+  linkProblemHelp,
+  type LinkProblem,
   type ClassifiedUrl,
   type ScrapedPost,
 } from "@/lib/source-ingest";
@@ -243,7 +246,7 @@ const STAGE_LABELS: Record<AnalysisStage, string> = {
 type JobResult =
   | { ok: true; limitReached: false; error: null; status: "ready"; data: any }
   | { ok: true; limitReached: false; error: null; status: "processing"; analysisId: string; stage: string | null; label: string | null; data: null }
-  | { ok: false; limitReached: false; error: string; status: "failed"; data: null };
+  | { ok: false; limitReached: false; error: string; status: "failed"; data: null; link?: LinkProblem };
 
 /**
  * Start an analysis: cache check, insert the job row, debit. Returns
@@ -261,6 +264,9 @@ export const analyzeInstagramPost = createServerFn({ method: "POST" })
 
     const resolved = await resolveCanonicalUrl(data.url);
     const canonicalUrl = resolved.canonicalUrl;
+    // A profile, a story or a page with no post in it is caught here, before the scraper check and before any charge.
+    const problem = linkProblem(canonicalUrl);
+    if (problem) return { ok: false, limitReached: false, status: "failed", error: `${linkProblemHelp(problem).title} No credits were taken.`, data: null, link: problem };
     const classified = classifySourceUrl(canonicalUrl);
     if (!classified) {
       return { ok: false, limitReached: false, status: "failed", error: "This link type isn't supported. Paste a link to a specific post, reel, or video.", data: null };
@@ -292,25 +298,34 @@ export const analyzeInstagramPost = createServerFn({ method: "POST" })
     } catch {
       return { ok: false, limitReached: false, status: "failed", error: "The scraper connection was slow — Retry. No credits were taken.", data: null };
     }
-    // The same link already being analysed (a second tab, a double start) joins that job
-    // instead of opening and charging a second one.
-    const { data: inFlight } = await supabase
-      .from("analyses").select("id, analysis_stage, verifiedFrom:evidence->sourceAnalysisId" as any)
-      .eq("user_id", userId).eq("instagram_url", canonicalUrl).eq("analysis_status", "processing")
-      .gte("last_progress_at", new Date(Date.now() - 15 * 60 * 1000).toISOString())
-      .order("created_at", { ascending: false }).limit(5);
-    const running = ((inFlight ?? []) as any[]).find(a => !a.verifiedFrom && a.id !== data.analysisId);
-    if (running) {
+    // The same link already being analysed (a second tab, a double start, a re-run, a job the owner
+    // walked away from) joins that job instead of opening and charging a second one. The stale sweep
+    // above has already cancelled anything too old to resume.
+    const joinRunning = async (): Promise<JobResult | null> => {
+      const { data: inFlight } = await supabase
+        .from("analyses").select("id, analysis_stage, verifiedFrom:evidence->sourceAnalysisId" as any)
+        .eq("user_id", userId).eq("instagram_url", canonicalUrl).eq("analysis_status", "processing")
+        .order("created_at", { ascending: false }).limit(5);
+      const running = ((inFlight ?? []) as any[]).find(a => !a.verifiedFrom);
+      if (!running) return null;
       const stage = (running.analysis_stage ?? null) as string | null;
       return { ok: true, limitReached: false, error: null, status: "processing", analysisId: running.id, stage, label: stage ? STAGE_LABELS[stage as AnalysisStage] ?? null : null, data: null };
-    }
+    };
+    const joined = await joinRunning();
+    if (joined) return joined;
     const analysisId = data.analysisId ?? crypto.randomUUID();
     const { error: insErr } = await supabase.from("analyses").insert({
       id: analysisId, user_id: userId, instagram_url: canonicalUrl, post_type: classified.kind,
       analysis_status: "processing", analysis_stage: "fetching_post", last_progress_at: new Date().toISOString(),
       evidence: { partial: null, originalUrl: resolved.originalUrl },
     } as any);
-    if (insErr) return { ok: false, limitReached: false, status: "failed", error: "Couldn't start the analysis. Please try again.", data: null };
+    if (insErr) {
+      // Two starts that raced past the check above: the database allows one running job per link,
+      // so the loser joins the winner here and is never charged.
+      const raced = (insErr as any).code === "23505" ? await joinRunning() : null;
+      if (raced) return raced;
+      return { ok: false, limitReached: false, status: "failed", error: "Couldn't start the analysis. Please try again.", data: null };
+    }
 
     const attemptId = crypto.randomUUID();
     try {

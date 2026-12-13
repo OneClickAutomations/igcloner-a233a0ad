@@ -1,7 +1,8 @@
 import { useGenJob } from "./useGenJob";
 import { ContentComparison } from './ContentComparison';
 import { QualityNote } from "@/components/QualityNote";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { carouselBrief } from "@/lib/create-flow";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -164,6 +165,15 @@ export function CarouselStudio({ embeddedProjectId, wizardStage }: { embeddedPro
     if (project?.project_data) {
       setDoc(project.project_data as CarouselDoc);
     }
+  }, [project?.id]);
+
+  // A project that came from Create starts with the owner's "Make it yours" answers and confirmed hook as its brief.
+  const briefFilled = useRef("");
+  useEffect(() => {
+    if (!project?.id || briefFilled.current === project.id) return;
+    briefFilled.current = project.id;
+    const brief = carouselBrief("", project.user_preferences);
+    if (brief) setAngle(current => current || brief);
   }, [project?.id]);
 
   const active = useMemo(() => doc?.slides.find((s) => s.index === activeIdx) ?? null, [doc, activeIdx]);
@@ -437,12 +447,13 @@ export function CarouselStudio({ embeddedProjectId, wizardStage }: { embeddedPro
             </div>
             <div>
               <Label htmlFor="angle" className="text-xs font-medium">
-                Optional angle / topic to emphasize
+                {(project?.user_preferences as any)?.confirmedHook !== undefined ? "Your brief (from your answers — edit if you like)" : "Optional angle / topic to emphasize"}
               </Label>
+              {(project?.user_preferences as any)?.slideWords === "keep" && <p className="mt-1 text-sm text-muted-foreground">You chose to keep the original words, so the slides use the post’s own text.</p>}
               <Textarea
                 id="angle"
                 value={angle}
-                onChange={(e) => setAngle(e.target.value)}
+                onChange={(e) => setAngle(e.target.value.slice(0, 2000))}
                 placeholder="e.g. Focus on first-time founders raising under $500k"
                 rows={3}
                 className="mt-2"

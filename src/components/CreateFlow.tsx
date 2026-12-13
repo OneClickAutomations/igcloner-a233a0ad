@@ -192,7 +192,7 @@ export function CreateFlow() {
   // A short AI call writes it so it reads naturally; if that fails, the sentence built from the breakdown is used.
   useEffect(() => {
     const analysisId = state.analysisId;
-    if (!analysis || !analysisId || state.hook.proposed || state.hook.answer || hookAsked.current === analysisId) return;
+    if (!analysis || (analysis as any).status !== 'ready' || !analysisId || state.hook.proposed || state.hook.answer || hookAsked.current === analysisId) return;
     hookAsked.current = analysisId; setHookWriting(true);
     const use = (proposed: string) => { if (proposed) setState(s => s.analysisId === analysisId && !s.hook.proposed && !s.hook.answer ? { ...s, hook: { ...s.hook, proposed } } : s); };
     hookFn({ data: { analysisId } }).then(r => use(r.hook || proposedHook(analysis))).catch(() => use(proposedHook(analysis))).finally(() => setHookWriting(false));
@@ -200,9 +200,16 @@ export function CreateFlow() {
 
   // The format starts on what the original post is; the owner can switch it on "Make it yours".
   useEffect(() => {
-    if (!analysis || state.kindPicked || state.projectId || (state.stepKey !== 'start' && state.stepKey !== 'breakdown')) return;
+    if (!analysis || (analysis as any).status !== 'ready' || state.kindPicked || state.projectId || (state.stepKey !== 'start' && state.stepKey !== 'breakdown')) return;
     setState(s => s.kindPicked || s.projectId ? s : { ...s, kind: suggestedKind(analysis), kindPicked: true });
   }, [analysis, state.kindPicked, state.projectId, state.stepKey]);
+
+  // Reopened while the post was still being read (closed tab, phone switched apps, reload):
+  // show the progress again and carry on from the last saved stage. Nothing is charged twice.
+  useEffect(() => {
+    if (!ready || analyzing || state.projectId || state.stepKey !== 'start' || (analysis as any)?.status !== 'processing') return;
+    setAnalyzing(true);
+  }, [ready, analyzing, analysis, state.projectId, state.stepKey]);
 
   const title = (s: FlowState) => s.title.trim() || (analysis?.dna as any)?.sourceAccount || 'Untitled project';
   const persist = (next = current.current) => {
@@ -237,7 +244,7 @@ export function CreateFlow() {
       const hook = confirmedHook(s.hook);
       const prefs = ideaOnly
         ? { angle: instructions, angleConcept: ideaOnly.description, hook, textOverlay: hook, cta: ideaOnly.cta, captionOpener: ideaOnly.captionOpener, selectedFormats: [s.kind], selectedPlatforms: ['instagram'], confirmedHook: hook, researchReportId: ideaOnly.reportId }
-        : { intent: 'A2', cloneMethod: 'A2', angle: instructions, selectedPlatforms: ['instagram'], confirmedHook: hook, ...(s.idea ? { cta: s.idea.cta, captionOpener: s.idea.captionOpener, researchReportId: s.idea.reportId } : {}) };
+        : { intent: 'A2', cloneMethod: 'A2', angle: instructions, selectedPlatforms: ['instagram'], confirmedHook: hook, slideWords: s.changes.text, newSlideWords: s.changes.text === 'rewrite' ? s.changes.textNote.trim().slice(0, 600) : '', ...(s.idea ? { cta: s.idea.cta, captionOpener: s.idea.captionOpener, researchReportId: s.idea.reportId } : {}) };
       const projectId = s.projectId ?? (await createFn({ data: { analysisId: s.analysisId, format: s.kind, title: String(title(s)), userPreferences: prefs, ...(ideaOnly ? { cloneMode: 'inspired' as const } : {}) } })).project.id;
       if (s.projectId) await updateFn({ data: { id: projectId, patch: { user_preferences: prefs } } });
       else if (ideaOnly) await updateFn({ data: { id: projectId, patch: { project_data: { ...ideaProjectData({ ...ideaOnly, hook }, s.kind), wrapup: ideaWrapup(ideaOnly) } } } });
@@ -339,9 +346,10 @@ export function CreateFlow() {
           {state.idea && !state.analysisId && <div role="status" className="review-card flex flex-wrap items-center gap-3 !p-5"><Lightbulb className="size-5 shrink-0 text-review-accent"/><p className="min-w-0 flex-1 break-words"><span className="font-semibold">Idea selected:</span> {state.idea.title || state.idea.hook}. Press Next to continue, or paste a post link below to model it on a real post.</p><Button variant="outline" aria-label="Remove this idea" disabled={!!state.projectId} onClick={() => patch({ idea: undefined, title: '', hook: { proposed: '', correction: '' }, changes: { ...state.changes, note: '' } })}><X className="size-4"/>Remove</Button></div>}
           <ReviewCard title="Paste an Instagram or Facebook link" icon={Link2}>
             {!state.analysisId || analyzing
-              ? <AppPage key={autoUrl} embedded autoStart={!!autoUrl} initialUrl={autoUrl || state.url} onUrlChange={url => patch({ url })}
+              ? <AppPage key={autoUrl} embedded autoStart={!!autoUrl} initialUrl={autoUrl || state.url} sourceAnalysisId={analyzing ? state.analysisId : undefined} onUrlChange={url => patch({ url })}
+                  onAnalysisFailed={() => { setAnalyzing(false); setAutoUrl(''); patch({ analysisId: undefined }); }}
                   onAnalysisStarted={async analysisId => { setAnalyzing(true); await persist(useSource(analysisId)); }}
-                  onAnalysisReady={analysisId => { setAnalyzing(false); setAutoUrl(''); const next = { ...useSource(analysisId), stepKey: 'breakdown' as StepKey }; setState(next); persist(next).catch(e => toast.error(e.message)); window.scrollTo({ top: 0, behavior: 'instant' }); }}/>
+                  onAnalysisReady={analysisId => { setAnalyzing(false); setAutoUrl(''); qc.invalidateQueries({ queryKey: ['writing-source', analysisId] }); const next = { ...useSource(analysisId), stepKey: 'breakdown' as StepKey }; setState(next); persist(next).catch(e => toast.error(e.message)); window.scrollTo({ top: 0, behavior: 'instant' }); }}/>
               : <div className="flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 break-all text-review-muted"><Check className="mr-2 inline size-5 text-status-success"/>Post selected{analysis?.instagramUrl ? `: ${analysis.instagramUrl}` : '.'}</p><Button variant="outline" disabled={!!state.projectId} onClick={() => { setAutoUrl(''); patch({ url: '', analysisId: undefined, hook: { proposed: '', correction: '' } }); }}>Use a different link</Button></div>}
             {!state.analysisId && !analyzing && <div className="mt-5 border-t border-border pt-5">
               <div className="flex flex-wrap gap-3"><Button variant="outline" aria-expanded={ideas} onClick={() => setIdeas(v => !v)}><Search className="size-4"/>Find ideas</Button>
@@ -360,7 +368,7 @@ export function CreateFlow() {
               <div className="flex items-center gap-3"><span className="beat-number">{i + 1}</span><span className="beat-time">{b.range}</span>{b.cut && !/^(none|n\/a)$/i.test(b.cut) && <span className="beat-cut">{b.cut}</span>}</div>
               <p className="mt-4 break-words text-lg font-bold leading-snug">{b.happens || 'No description saved'}</p>
               {b.text.length > 0 && <div className="mt-4"><p className="beat-label"><Type className="size-3.5"/>On-screen text</p><ul className="mt-2 flex flex-wrap gap-2">{b.text.map((t, n) => <li key={n} className="beat-quote">“{t}”</li>)}</ul></div>}
-              <dl className="beat-facts">{([['Spoken words', b.spoken, Mic], ['Audio / music', b.audio, Music], ['People', b.look.split(' · ').filter(v => !/^(none|unclear|unknown|n\/a)$/i.test(v.trim())).join(' · '), User], ['Setting', b.setting, MapPin], ['Camera', b.camera, Camera]] as const).filter(r => r[1]).map(([k, v, Icon]) => <div key={k} className="beat-fact"><span className="beat-fact-icon"><Icon className="size-4"/></span><div className="min-w-0"><dt className="beat-label">{k}</dt><dd className="mt-0.5 break-words text-[15px] leading-relaxed">{v}</dd></div></div>)}</dl>
+              <dl className="beat-facts">{([['Spoken words', b.spoken, Mic], ['Audio / music', b.audio, Music], ['People', b.look.split(' · ').filter(v => !/^(none|unclear|unknown|n\/a)( visible)?$/i.test(v.trim())).join(' · '), User], ['Setting', b.setting, MapPin], ['Camera', b.camera, Camera]] as const).filter(r => r[1] && !/^(none|unclear|unknown|n\/a)$/i.test(r[1].trim())).map(([k, v, Icon]) => <div key={k} className="beat-fact"><span className="beat-fact-icon"><Icon className="size-4"/></span><div className="min-w-0"><dt className="beat-label">{k}</dt><dd className="mt-0.5 break-words text-[15px] leading-relaxed">{v}</dd></div></div>)}</dl>
             </li>)}</ol>
             <details className="review-card group !p-5" onToggle={e => setFullOpen((e.target as HTMLDetailsElement).open)}><summary className="flex cursor-pointer list-none items-center gap-4 [&::-webkit-details-marker]:hidden"><span className="beat-fact-icon !size-11 !rounded-xl"><ScanSearch className="size-5"/></span><span className="min-w-0 flex-1"><span className="block text-lg font-bold">See the full analysis</span><span className="mt-0.5 block text-sm text-review-muted">Scores, numbers and everything else we found.</span></span><ChevronDown className="size-5 shrink-0 text-review-muted transition-transform group-open:rotate-180"/></summary>{fullOpen && state.analysisId && <div className="mt-5 border-t border-review-border pt-5"><AppPage key={state.analysisId} embedded sourceAnalysisId={state.analysisId}/></div>}</details>
             {hookCard}

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { qualityCopyJson, buildCopyContext, contextPrompt } from "./copy-engine.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { mediumLabel, MEDIUM_OPENINGS, type ContentMedium } from "@/lib/medium";
+import { carouselBrief, sourceScreenWords, sourceSlideWords } from "@/lib/create-flow";
 
 const SlideSchema = z.object({
   index: z.number(),
@@ -42,7 +43,8 @@ function parseJsonish(text: string): any {
 const GenInput = z.object({
   projectId: z.string().uuid(),
   slideCount: z.number().int().min(3).max(12).default(7),
-  angle: z.string().max(500).optional(),
+  // Long notes are cut to fit below (hook first) rather than rejected, so a long brief never fails generation.
+  angle: z.string().max(6000).optional(),
 });
 
 export const generateCarousel = createServerFn({ method: "POST" })
@@ -85,7 +87,22 @@ EVERY slide of this carousel MUST be produced in this exact medium. ${mediumOpen
       : "";
 
 
-    const system = `You are IG Cloner's elite carousel engine. Operate as a forensic content analyst + creative director + conversion copywriter. Extract the source formula, then rebuild it for a new niche. Return ONLY a single JSON object — no prose, no markdown fences. Every slide must be 100% complete — no placeholders or "add your text here".`;
+    // The owner's "Make it yours" answers and confirmed hook are the brief unless they typed a new one in the studio.
+    const angle = carouselBrief(data.angle, prefs);
+    const ctx=project.analysis_id ? await buildCopyContext(project.analysis_id,userId,"instagram",prefs) : {source:{captionDNA:{},blueprint:null},voice:prefs,research:null};
+    // "Keep words": the source post's own words go on the slides, word for word. "Rewrite": the owner's new words.
+    const kept = prefs.slideWords === "keep" ? sourceSlideWords(ctx.source.blueprint) : [];
+    const newWords = prefs.slideWords === "rewrite" ? String(prefs.newSlideWords ?? "").trim() : "";
+    // A source with pictures only: keeping it means the same subject with no words added.
+    const sourceCount = (ctx.source.blueprint?.slides ?? []).length;
+    // A video made into slides: its on-screen words are kept, spread across the slides.
+    const screenWords = prefs.slideWords === "keep" && !kept.length ? sourceScreenWords(ctx.source.blueprint) : [];
+    const keepWordless = prefs.slideWords === "keep" && !kept.length && !screenWords.length && sourceCount > 0;
+    const slideCount = kept.length >= 3 ? kept.length : keepWordless && sourceCount >= 3 && sourceCount <= 12 ? sourceCount : data.slideCount;
+
+    const system = kept.length
+      ? `You are IG Cloner's carousel engine. The owner is keeping the source post's exact words; your job is the visual direction, design brief and caption around those words. Return ONLY a single JSON object — no prose, no markdown fences.`
+      : `You are IG Cloner's elite carousel engine. Operate as a forensic content analyst + creative director + conversion copywriter. Extract the source formula, then rebuild it for a new niche. Return ONLY a single JSON object — no prose, no markdown fences. Every slide must be 100% complete — no placeholders or "add your text here".`;
 
     const forensicsBlock = forensics
       ? `\nCAROUSEL FORENSICS (source formula extracted):
@@ -97,14 +114,25 @@ EVERY slide of this carousel MUST be produced in this exact medium. ${mediumOpen
 - Content strategy: ${JSON.stringify(forensics.contentStrategy ?? {})}\n`
       : "";
 
-    const modeBlock =
-      cloneMode === "formula"
+    const modeBlock = kept.length
+      ? `\nMODE: KEEP THE ORIGINAL WORDS.
+The owner chose to keep the words from the source post. These are the slide texts, in order: ${JSON.stringify(kept)}
+Put them on slides 1 to ${Math.min(kept.length, slideCount)} exactly as written: same words, same order, no paraphrasing, no added or removed words, no new topic.${kept.length < slideCount ? ` Write the remaining slides in the same voice so they continue the same message.` : ""}
+Change ONLY what the owner asked to change (see their brief below), in "visualNote" and "designBrief". Everything they did not mention stays like the source.`
+      : screenWords.length
+      ? `\nMODE: KEEP THE ORIGINAL WORDS (the source is a video being turned into slides).
+These are the words shown on screen in the source, in order: ${JSON.stringify(screenWords)}
+Use these exact words as the on-slide text, in this order, spread across the slides. Do not paraphrase, replace or drop any of them, and do not move the post to a new topic or niche. You may add short connecting words only where a slide would otherwise make no sense. Tell the same story the video tells, slide by slide; change ONLY what the owner asked to change.`
+      : keepWordless
+      ? `\nMODE: KEEP THE ORIGINAL (the source slides are pictures with no words on them).
+Keep the same subject, the same topic and the same slide order as the source. Do not move it to a new niche. Do not put words on the slides: "headline" and "body" are empty strings on every slide unless the owner's brief below asks for words. Describe each picture in "visualNote", changing ONLY what the owner asked to change.`
+      : cloneMode === "formula"
         ? `\nMODE: SAME FORMULA, NEW SUBJECT (${cloneMethod === "A1" ? "A1 same look, new words" : "A2/A3 new media, new words"}).
 Apply the formula above to a new carousel in the user's niche. Keep: layout system, hook mechanism, slide-by-slide structure, design system, CTA type. Change topic, subject matter, and all text — new words written for the new niche.`
         : `\nMODE: INSPIRED VERSION.
 Preserve the source's psychological mechanics (hook power, save-worthiness driver, narrative arc, value-delivery timing). Take a completely different creative direction visually and topically. The result should NOT look like the source.`;
 
-    const prompt = `Generate a ${data.slideCount}-slide Instagram carousel.
+    const prompt = `Generate a ${slideCount}-slide Instagram carousel.
 ${modeBlock}
 ${forensicsBlock}
 ${mediumBlock}
@@ -129,7 +157,7 @@ Return JSON of exact shape:
   }
 }
 
-Slide count: exactly ${data.slideCount}.
+Slide count: exactly ${slideCount}.
 Slide 1 = Hook. Final slide = CTA. Vary roles in between.
 
 Source DNA snapshot (structure reference; write new words):
@@ -144,14 +172,19 @@ Source DNA snapshot (structure reference; write new words):
 - User tone: ${prefs.toneOfVoice ?? ""}
 - User audience: ${prefs.targetAudience ?? ""}
 - Keywords: ${(prefs.keywords ?? []).join(", ")}
-${data.angle ? `\nUser angle / topic to emphasize: ${data.angle}` : ""}
+${angle ? `\nOWNER'S BRIEF — follow it; it overrides the defaults above: ${angle}` : ""}
+${newWords ? `\nOWNER'S NEW WORDS — these are the words the owner wants on the slides. Use them as the slide text, split across the slides in order; add words only where a slide would otherwise be empty: ${newWords}` : ""}
 
 Output the full JSON object only.`;
 
-    const ctx=project.analysis_id ? await buildCopyContext(project.analysis_id,userId,"instagram",prefs) : {source:{captionDNA:{},blueprint:null},voice:prefs,research:null};
     const sourceSlides=ctx.source.blueprint?.slides ?? [];
     const roleBrief=sourceSlides.map((s:any)=>({role:s.role,words:String(s.exactText??"").split(/\s+/).filter(Boolean).length}));
-    const {value:parsed,qualityReport}=await qualityCopyJson(CarouselSchema,`${prompt}\n${contextPrompt(ctx)}\nSOURCE SLIDE ROLES/TEXT LENGTHS: ${JSON.stringify(roleBrief)}. Map source roles in order; preserve relative text length when source contains text, but write new words. Headline <=8 words; body <=25 words for readable typography. Do not invent on-slide copy when source slides are intentionally text-free unless the user's new brief calls for it.`,ctx,"carousel",system,10000);
+    const {value:parsed,qualityReport}=await qualityCopyJson(CarouselSchema,`${prompt}\n${contextPrompt(ctx)}\nSOURCE SLIDE ROLES/TEXT LENGTHS: ${JSON.stringify(roleBrief)}. ${kept.length || screenWords.length ? "Map source roles in order and keep the source words exactly as given above." : keepWordless ? "Map source slides in order. The source is text-free: keep it text-free." : "Map source roles in order; preserve relative text length when source contains text, but write new words. Headline <=8 words; body <=25 words for readable typography. Do not invent on-slide copy when source slides are intentionally text-free unless the user's new brief calls for it."}`,ctx,"carousel",system,10000);
+    // The kept words are set here too, so the slides carry them exactly even if the model drifted.
+    if(kept.length) {
+      parsed.slides=parsed.slides.map((slide,i)=>kept[i] ? {...slide,headline:kept[i].headline,body:kept[i].body} : slide);
+      if(kept[0]?.headline) parsed.hook=kept[0].headline;
+    }
     (parsed as any).quality=qualityReport;
     if(sourceMedium && (!parsed.designBrief.medium || enforceMedium)) {
       parsed.designBrief.medium=enforceMedium ? mediumPrimary : parsed.designBrief.medium || mediumPrimary;

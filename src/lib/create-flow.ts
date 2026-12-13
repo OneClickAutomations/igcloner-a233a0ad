@@ -152,6 +152,42 @@ export function flowInstructions(state: Pick<FlowState, 'hook' | 'changes' | 'ki
   const rest = state.idea && !state.analysisId ? note : state.kind === 'reel' ? (note ? `Also: ${note}` : '') : changeSummary(state.changes, state.kind);
   return [hook ? `The key moment that must land: ${hook}.` : '', rest].filter(Boolean).join(' ').slice(0, 2000);
 }
+/** The brief a carousel is written from: what the owner typed in the studio, else their Create answers.
+ *  The confirmed hook always comes first, so cutting a long note to fit never loses it. */
+export function carouselBrief(typed: unknown, prefs: any, max = 2000): string {
+  const own = String(typed ?? '').trim();
+  if (own) return own.slice(0, max);
+  const angle = String(prefs?.angle ?? '').trim(), hook = String(prefs?.confirmedHook ?? '').trim();
+  const lead = hook && !angle.includes(hook) ? `The key moment that must land: ${hook}.` : '';
+  return [lead, angle].filter(Boolean).join(' ').slice(0, max).trim();
+}
+/** One slide's source text as a headline and the lines under it, word for word. */
+export function splitSlideText(text: unknown): { headline: string; body: string } {
+  const lines = String(text ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length > 1) return { headline: lines[0] as string, body: lines.slice(1).join('\n') };
+  const one = lines[0] ?? '', words = one.split(/\s+/).filter(Boolean);
+  if (words.length <= 12) return { headline: one, body: '' };
+  const stop = one.search(/[.!?:](\s|$)/);
+  if (stop > 0 && one.slice(0, stop + 1).split(/\s+/).length <= 14 && stop + 1 < one.length) return { headline: one.slice(0, stop + 1).trim(), body: one.slice(stop + 1).trim() };
+  return { headline: words.slice(0, 8).join(' '), body: words.slice(8).join(' ') };
+}
+/** The words on a source carousel or image, slide by slide, for "Keep words". Slides keep their positions, so a wordless slide stays wordless. */
+export function sourceSlideWords(blueprint: any): { headline: string; body: string }[] {
+  const slides = (blueprint?.slides ?? []).map((s: any) => String(s?.exactText ?? '').trim()).slice(0, 12);
+  return slides.some(Boolean) ? slides.map(splitSlideText) : [];
+}
+/** The words shown on screen in a source video, in order, each once: what "Keep words" keeps when a video becomes slides. */
+export function sourceScreenWords(blueprint: any): string[] {
+  const out: string[] = [];
+  for (const scene of blueprint?.scenes ?? []) {
+    const raw = scene?.onScreenText, items = Array.isArray(raw) ? raw : [raw];
+    for (const item of items) {
+      const text = String((item && typeof item === 'object' ? item.text : item) ?? '').trim();
+      if (text && !/^(none|n\/a|no text)$/i.test(text) && !out.includes(text)) out.push(text);
+    }
+  }
+  return out.slice(0, 40);
+}
 export function speechModeFor(c: FlowChanges): 'voiceover' | 'silent' { return c.sound === 'voiceover' ? 'voiceover' : 'silent'; }
 
 export type LibraryTab = 'progress' | 'ready' | 'published' | 'scheduled';

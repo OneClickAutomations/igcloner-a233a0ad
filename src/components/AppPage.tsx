@@ -16,7 +16,7 @@ import { AnalysisEvidencePanel } from "@/components/AnalysisEvidencePanel";
 import { ReviewPostPanel } from "@/components/ReviewPostPanel";
 import { getCreditBalance } from "@/lib/credits.functions";
 import { ACTION_COSTS, CREDIT_BALANCE_KEY, parseInsufficientCredits, type InsufficientCreditsInfo } from "@/lib/credits";
-import { classifySourceUrl } from "@/lib/source-ingest";
+import { classifySourceUrl, linkProblem, linkProblemHelp, type LinkProblem } from "@/lib/source-ingest";
 import { listProjects } from "@/lib/projects.functions";
 import { ChannelIntelHeader } from "@/components/ChannelIntelHeader";
 import { IntentFlow } from "@/components/IntentFlow";
@@ -29,6 +29,22 @@ const PLACEHOLDERS = [
   "facebook.com/.../posts/...",
   "facebook.com/reel/...",
 ];
+
+/** One start per link at a time, even if this screen is rebuilt while the first request is still on its way. */
+const startingByUrl = new Map<string, Promise<any>>();
+function startOnce(url: string, start: () => Promise<any>): Promise<any> {
+  const key = url.trim();
+  const running = startingByUrl.get(key);
+  if (running) return running;
+  const task = start().finally(() => startingByUrl.delete(key));
+  startingByUrl.set(key, task);
+  return task;
+}
+/** Phones pause a page that is in the background; wait there instead of failing requests. */
+function whenVisible(): Promise<void> {
+  if (typeof document === 'undefined' || !document.hidden) return Promise.resolve();
+  return new Promise(resolve => { const on = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', on); resolve(); } }; document.addEventListener('visibilitychange', on); });
+}
 
 function isSupportedUrl(url: string): boolean {
   return /(instagram\.com|facebook\.com|fb\.watch|fb\.com)/i.test(url);
@@ -45,7 +61,7 @@ function detectPostType(url: string): string | null {
   return c.kind;
 }
 
-export function AppPage({ embedded = false, initialUrl = '', autoStart = true, sourceAnalysisId, onUrlChange, onAnalysisReady, onAnalysisStarted }: { autoStart?: boolean; embedded?: boolean; initialUrl?: string; sourceAnalysisId?: string; onUrlChange?: (url: string) => void; onAnalysisReady?: (id: string) => void; onAnalysisStarted?: (id:string)=>Promise<void> } = {}) {
+export function AppPage({ embedded = false, initialUrl = '', autoStart = true, sourceAnalysisId, onUrlChange, onAnalysisReady, onAnalysisStarted, onAnalysisFailed }: { onAnalysisFailed?: () => void; autoStart?: boolean; embedded?: boolean; initialUrl?: string; sourceAnalysisId?: string; onUrlChange?: (url: string) => void; onAnalysisReady?: (id: string) => void; onAnalysisStarted?: (id:string)=>Promise<void> } = {}) {
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
   const analyzeFn = useServerFn(analyzeInstagramPost);
@@ -82,6 +98,7 @@ export function AppPage({ embedded = false, initialUrl = '', autoStart = true, s
   const [insufficient, setInsufficient] = useState<InsufficientCreditsInfo | null>(null);
   const [verificationStarting, setVerificationStarting] = useState(false);
   const [scrapeError, setScrapeError] = useState<string | null>(null);
+  const [linkHelp, setLinkHelp] = useState<LinkProblem | null>(null);
 
   const [dnaOpen, setDnaOpen] = useState(false);
   const [analysisProjects, setAnalysisProjects] = useState<any[]>([]);
@@ -106,7 +123,7 @@ export function AppPage({ embedded = false, initialUrl = '', autoStart = true, s
     return () => clearInterval(t);
   }, []);
 
-  useEffect(() => { setPostType(detectPostType(url)); }, [url]);
+  useEffect(() => { setPostType(linkProblem(url) ? null : detectPostType(url)); setLinkHelp(null); }, [url]);
 
   const showPayload = (p: any) => {
     setDna(p.dna ?? null);
@@ -143,13 +160,18 @@ export function AppPage({ embedded = false, initialUrl = '', autoStart = true, s
   const driveJob = async (id: string) => {
     let netErrors = 0;
     while (jobRef.current === id) {
+      // Switching apps or locking the phone pauses this page. Finished stages are saved, so wait and carry on.
+      await whenVisible();
+      if (jobRef.current !== id) return;
       let res: any;
       try {
         res = await advanceFn({ data: { analysisId: id } });
         netErrors = 0;
       } catch (e: any) {
-        if (++netErrors > 5) { toast.error("Lost connection — reopen this page to resume the analysis."); return; }
-        await new Promise((r) => setTimeout(r, 3000));
+        if (typeof document !== 'undefined' && document.hidden) continue;
+        if (++netErrors === 4) setStepLabel('Reconnecting. Your progress is saved');
+        if (netErrors > 40) { toast.error("We lost the connection. Your progress is saved — open this page again and it picks up where it stopped."); return; }
+        await new Promise((r) => setTimeout(r, Math.min(3000 * netErrors, 15000)));
         continue;
       }
       if (res.status === "ready") {
@@ -164,8 +186,10 @@ export function AppPage({ embedded = false, initialUrl = '', autoStart = true, s
         setScrapeError(`${res.error || "Analysis failed."} Credits refunded.`);
         finishJob(`analysis-${id}`, false, { error: res.error || "Analysis failed.", refunded: true });
         setPhase("input");
+        jobRef.current = null;
         refreshCredits();
-        navigate({ to: "/app", search: {} });
+        onAnalysisFailed?.();
+        if (!embedded) navigate({ to: "/app", search: {} });
         return;
       }
       if (res.stage) setStepLabel(stageWords[res.stage] ?? res.label ?? 'Working');
@@ -187,13 +211,16 @@ export function AppPage({ embedded = false, initialUrl = '', autoStart = true, s
         setStepLabel("Loading saved analysis…");
         const res: any = await loadFn({ data: { id } });
         if (res.status === "processing") {
-          setAnalysisId(id);
-          setStepLabel("Analysis paused. Continue when you are ready.");
+          // Came back to a job that was still running: carry on from the last saved stage. Nothing is charged again.
+          setStepLabel("Picking up where you left off");
+          setProgress(stagePct[res.stage] ?? 10);
+          await runJob(id);
           return;
         }
         if (res.status === "failed" || !res.dna) {
           toast.error(res.errorMessage || "That analysis didn't finish.");
           setPhase("input");
+          onAnalysisFailed?.();
           return;
         }
         showPayload(res);
@@ -216,16 +243,21 @@ export function AppPage({ embedded = false, initialUrl = '', autoStart = true, s
     }
     setInsufficient(null);
     setScrapeError(null);
+    // A profile or story link can't be analysed as one post: explain it here, before anything is sent or charged.
+    const problem = linkProblem(url);
+    if (problem) { setLinkHelp(problem); return; }
+    setLinkHelp(null);
     setPhase("analyzing");
     setProgress(0);
     setStepLabel("Reading post URL…");
     setFallbackMode(false);
     setSavedBadge(null);
     try {
-      const result: any = await analyzeFn({ data: { url } });
+      const result: any = await startOnce(url, () => analyzeFn({ data: { url } }));
       if (result.ok === false) {
         const insuff = parseInsufficientCredits(result.error);
         if (insuff) setInsufficient(insuff);
+        else if (result.link) setLinkHelp(result.link);
         else { setScrapeError(result.error || "Analysis failed."); toast.error(result.error || "Analysis failed."); }
         setPhase("input");
         refreshCredits();
@@ -329,6 +361,16 @@ export function AppPage({ embedded = false, initialUrl = '', autoStart = true, s
                   </div>
                 </div>
               )}
+              {linkHelp && (() => { const help = linkProblemHelp(linkHelp), handle = linkHelp.kind === 'not_a_post' ? undefined : linkHelp.handle; return <div role="alert" className="mt-3 rounded-lg border border-status-warning/40 bg-card p-4 text-sm">
+                <p className="break-words text-base font-semibold">{help.title}</p>
+                <p className="mt-1 text-muted-foreground">We work from one post at a time. Nothing was charged.</p>
+                <ol className="mt-3 list-decimal space-y-1 pl-5">{help.steps.map(step => <li key={step}>{step}</li>)}</ol>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {handle && <Button size="sm" onClick={() => navigate({ to: "/research", search: { competitor: handle } })}>Research @{handle} instead</Button>}
+                  <Button size="sm" variant="outline" onClick={() => { setLinkHelp(null); setUrl(""); onUrlChange?.(""); inputRef.current?.focus(); }}>Paste a post link</Button>
+                </div>
+                {handle && <p className="mt-2 text-muted-foreground">Research opens with @{handle} filled in. It shows the price before you run it.</p>}
+              </div>; })()}
               {scrapeError && <div role="alert" className="mt-3 rounded-lg border border-status-error/30 bg-card p-4 text-sm"><p>{scrapeError}</p><div className="mt-3 flex flex-wrap gap-2">{/scraper key in Settings/i.test(scrapeError) ? <Button size="sm" onClick={() => navigate({ to: "/settings", search: { section: "api-keys" } })}>Settings → API Keys</Button> : <Button size="sm" onClick={handleAnalyze}>Retry · {ACTION_COSTS.analysis} plan credits if started</Button>}<Button size="sm" variant="outline" onClick={() => { setScrapeError(null); inputRef.current?.focus(); }}>Try another link</Button></div></div>}
               {postType && (
                 <div className="mt-2 flex items-center gap-2 text-sm text-emerald-500 dark:text-emerald-400 font-semibold animate-in fade-in slide-in-from-top-1 duration-300">

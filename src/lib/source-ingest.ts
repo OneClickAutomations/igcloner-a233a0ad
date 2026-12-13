@@ -85,6 +85,41 @@ export function classifySourceUrl(rawUrl: string): ClassifiedUrl | null {
   return null;
 }
 
+// ── Links that are not one post ──────────────────────────────────────
+
+export type LinkProblem = { kind: "profile"; handle: string } | { kind: "story"; handle?: string } | { kind: "not_a_post" };
+const IG_RESERVED = new Set(["explore", "accounts", "direct", "about", "legal", "developer", "web", "reels", "reel", "p", "tv", "share", "stories", "s", "challenge", "emails", "session", "privacy", "terms", "directory", "press", "api", "graphql", "oauth"]);
+const IG_POST_SEGMENT = /^(p|reel|reels|tv)$/i;
+
+/**
+ * A link that cannot be analysed as one post: an account page, a story, or a
+ * page with no post in it. Null for post links and for share links (those are
+ * resolved first, then checked again). Checked before any charge.
+ */
+export function linkProblem(rawUrl: string): LinkProblem | null {
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : `https://${rawUrl.trim()}`); } catch { return null; }
+  if (!IG_HOST.test(u.hostname)) return null;
+  const seg = u.pathname.split("/").filter(Boolean);
+  if (seg[0]?.toLowerCase() === "share") return null;
+  if (seg.some((part, i) => IG_POST_SEGMENT.test(part) && /^[\w-]{5,}$/.test(seg[i + 1] ?? ""))) return null;
+  const first = (seg[0] ?? "").toLowerCase();
+  if (first === "stories" || first === "s") {
+    const handle = first === "stories" && seg[1] && seg[1].toLowerCase() !== "highlights" ? seg[1] : undefined;
+    return handle ? { kind: "story", handle } : { kind: "story" };
+  }
+  if (!first || IG_RESERVED.has(first) || !/^[a-z0-9._]{1,30}$/.test(first)) return { kind: "not_a_post" };
+  return { kind: "profile", handle: seg[0] as string };
+}
+
+/** Plain help for a link that is not one post. Nothing is charged for these. */
+export function linkProblemHelp(problem: LinkProblem): { title: string; steps: string[] } {
+  const steps = ["Open the post or Reel you want in Instagram.", "Tap the share arrow (or the ••• menu), then “Copy link”.", "Paste that link here. It will have /reel/ or /p/ in it."];
+  if (problem.kind === "profile") return { title: `That link is @${problem.handle}’s profile, not one post.`, steps };
+  if (problem.kind === "story") return { title: "That is a story link. Stories disappear and can’t be read, so we need a post or Reel instead.", steps };
+  return { title: "That link doesn’t point to one post or Reel.", steps };
+}
+
 // ── Share-link / short-link resolution ───────────────────────────────
 
 const TRACKING_PARAMS = new Set([
