@@ -1,3 +1,4 @@
+import { clampReelSeconds, sourceReelSeconds } from '@/lib/reel-plan';
 import { GenerationProgress } from "./GenerationProgress";
 import { ContentComparison } from './ContentComparison';
 import { useGenJob } from "./useGenJob";
@@ -163,7 +164,10 @@ export function ReelStudio({ embeddedProjectId, wizardStage, speechMode }: { emb
         if ((p.project_data as ReelDoc).hook || Array.isArray((p.project_data as ReelDoc).scenes)) setDoc(p.project_data as ReelDoc);
         const pd = p.project_data as ReelDoc;
         const savedSettings = (p.project_data as any).wizardSettings;
-        if (savedSettings) { setAngle(savedSettings.angle??''); setDuration(savedSettings.duration??20); setFormat(savedSettings.format??'9:16'); setStyle(savedSettings.style??'cinematic UGC'); setPace(savedSettings.pace??'fast'); setStep(savedSettings.step??'direction'); }
+        // A new reel starts at the original's length; a saved choice wins.
+        const original = sourceReelSeconds({ dna_analysis: p.dna_analysis }, []), startSeconds = original ? Math.max(8, clampReelSeconds(original)) : 20;
+        if (!savedSettings) setDuration(startSeconds);
+        if (savedSettings) { setAngle(savedSettings.angle??''); setDuration(savedSettings.duration??startSeconds); setFormat(savedSettings.format??'9:16'); setStyle(savedSettings.style??'cinematic UGC'); setPace(savedSettings.pace??'fast'); setStep(savedSettings.step??'direction'); }
         if ((p.project_data as any).videoUrl) setVideoUrl((p.project_data as any).videoUrl);
         if (pd.visualDirection) {
           setDirection(pd.visualDirection);

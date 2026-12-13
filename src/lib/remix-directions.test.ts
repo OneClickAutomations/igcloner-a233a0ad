@@ -11,6 +11,11 @@ describe('verified analysis and remix handoff',()=>{
   it('accepts three or four directions but not two or five',()=>{
     const d=startingDirections(source).slice(1);expect(RemixDirections.safeParse({directions:d.slice(0,3)}).success).toBe(true);expect(RemixDirections.safeParse({directions:d}).success).toBe(true);expect(RemixDirections.safeParse({directions:d.slice(0,2)}).success).toBe(false);expect(RemixDirections.safeParse({directions:[...d,d[0]]}).success).toBe(false);
   });
+  it('a 20 second source is remade as 20 seconds on every direction, not one short clip',()=>{
+    const long={evidence:{video:{durationSec:20,shots:[{start:0,end:20,action:'walks through a market'}]}}};
+    for(const d of startingDirections(long).slice(0,2)){const scenes=prefillRemixScenes(long,d,'',[],'silent');expect(scenes.reduce((n,s)=>n+s.duration,0)).toBe(20);expect(scenes.length).toBeGreaterThan(1);expect((scenes[1] as any).startsFromPreviousEnd).toBe(true);}
+    expect(prefillRemixScenes(long,startingDirections(long)[0],'',[],'silent',false,{seconds:40}).reduce((n,s)=>n+s.duration,0)).toBe(40);
+  });
   it('prefills exactly one scene per source shot with new subjects and settings',()=>{
     const scenes=prefillRemixScenes(source,startingDirections(source)[1],'',[],'voiceover');expect(scenes).toHaveLength(2);expect(scenes.map(s=>s.duration)).toEqual([4,6]);expect(scenes[0].environment).toBe('A bright workshop');expect(scenes[0].action).not.toContain('real named presenter');expect(scenes[0].sourceStart).toBe(0);expect(scenes[0].sourceEnd).toBe(3);
   });

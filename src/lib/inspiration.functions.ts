@@ -309,11 +309,11 @@ export const finishInspirationStill = createServerFn({ method: 'POST' }).middlew
   });
 const WrittenScene = z.object({
   environment: z.string(), action: z.string(), endState: z.string(), camera: z.string(), audio: z.string(),
-  duration: z.union([z.literal(4), z.literal(6), z.literal(8)]), onScreenText: z.string().max(200).default(''),
+  duration: z.union([z.literal(4), z.literal(6), z.literal(8), z.literal(10)]), onScreenText: z.string().max(200).default(''),
   voiceover: z.string().max(1000).default(''),
   objects: z.array(z.object({ name: z.string(), state: z.string() })).min(1).max(8),
 });
-const WrittenBoard = z.object({ scenes: z.array(WrittenScene).min(1).max(8) });
+const WrittenBoard = z.object({ scenes: z.array(WrittenScene).min(1).max(16) });
 
 /** Claude writes the storyboard from the film's saved source analysis; plan credits, refunded on failure. */
 export const writeInspirationStoryboard = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
@@ -323,7 +323,7 @@ export const writeInspirationStoryboard = createServerFn({ method: 'POST' }).mid
     const { data: p } = await supabase.from('video_inspiration_projects').select('id,title,analysis_id').eq('id', data.projectId).single();
     if (!p) throw new Error('Video not found.');
     if (!p.analysis_id) throw new Error('This video has no source analysis. Create a video from a saved analysis to use AI storyboard writing.');
-    const { data: a } = await supabase.from('analyses').select('id,dna_analysis,evidence,transcript,source_caption,post_type').eq('id', p.analysis_id).eq('user_id', userId).single();
+    const { data: a } = await supabase.from('analyses').select('id,dna_analysis,evidence,transcript,source_caption,post_type,scraped_data').eq('id', p.analysis_id).eq('user_id', userId).single();
     if (!a) throw new Error('Source analysis not found.');
     const { count } = await supabase.from('storyboard_scenes').select('id', { count: 'exact', head: true }).eq('project_id', p.id);
     if (count) throw new Error('This video already has scenes. Edit them, or start a new video for a fresh AI storyboard.');
@@ -336,9 +336,14 @@ export const writeInspirationStoryboard = createServerFn({ method: 'POST' }).mid
       const likeness = await likenessAllowed(supabase, userId, a.id);
       const ev = a.evidence as any; const dna = a.dna_analysis as any;
       const source = JSON.stringify({ format: a.post_type, blueprint: dna?.blueprint ?? null, verification:ev?.videoVerification??null, shots: ev?.video?.shots ?? ev?.shots ?? ev?.shot_timeline ?? ev?.timeline ?? null, pacing: ev?.video?.pacing ?? dna?.pacing ?? null, hook: dna?.hookBreakdown ?? dna?.hook ?? null, transcript: a.transcript?.slice(0, 2000) ?? null }).slice(0, 14000);
+      // The remake runs as long as the original: long source shots are written as several back-to-back scenes.
+      const { planReelSegments, reelTargetSeconds, sourceReelSeconds } = await import('./reel-plan');
+      const { sourceShots } = await import('./remix-directions');
+      const srcShots = sourceShots(a);
+      const sourcePlan = data.remake || !srcShots.length ? null : planReelSegments(srcShots, reelTargetSeconds(sourceReelSeconds(a, srcShots)), 'shots').slice(0, 16);
       const prompt = `Write a structure-only video storyboard for the film "${p.title}". ${data.brief ? `Owner brief: ${data.brief}.` : ''}
-Copy only the SOURCE's structure: same number of scenes as its shots (max 8) and the same pacing. ${lookRule(likeness)} Adapt the source's language, hook shape, vocabulary and rhythm into new sentences about the selected subject in the user's voice; do not copy full source sentences.
-Per scene: environment (new setting), action (ONE concrete physical action that starts immediately), endState (observable end state), camera (exactly one camera move), audio (specified sound), duration (4, 6 or 8 seconds, matching the source shot length), onScreenText (short on-screen text or empty), objects (EVERY object the action touches or needs — hands, product, cups, lids etc. — each with its initial visible state, so the opening still contains everything the motion needs).
+Copy only the SOURCE's structure and the same pacing. ${sourcePlan ? `Write exactly ${sourcePlan.length} scenes with these durations in order: ${sourcePlan.map(s => `${s.duration}s (source shot ${s.shot + 1}${s.parts > 1 ? `, part ${s.part + 1} of ${s.parts}, continuing the same action` : ''})`).join(', ')}; total ${sourcePlan.reduce((n, s) => n + s.duration, 0)}s, the same length as the source.` : 'Same number of scenes as its shots (max 8).'} ${lookRule(likeness)} Adapt the source's language, hook shape, vocabulary and rhythm into new sentences about the selected subject in the user's voice; do not copy full source sentences.
+Per scene: environment (new setting), action (ONE concrete physical action that starts immediately), endState (observable end state), camera (exactly one camera move), audio (specified sound), duration (4, 6, 8 or 10 seconds, matching the source shot length), onScreenText (short on-screen text or empty), objects (EVERY object the action touches or needs — hands, product, cups, lids etc. — each with its initial visible state, so the opening still contains everything the motion needs).
 Physical realism: liquids pour downward, objects keep shape, colors and proportions; one continuous shot per scene.
 Output audio choice overrides the source: ${data.speechMode==='voiceover'?'Someone speaks. Write a real, natural spoken line in every scene.voiceover, around 2.5 words per second, even if the source has no speech.':'No talking. Every scene.voiceover is empty.'}
 ${data.remake ? `USER-APPROVED SCRIPT: ${data.remake.script}. Preserve these spoken words verbatim across the scenes when speech is selected; otherwise use their message in on-screen text. Durations MUST be exactly ${durationScenes(data.remake.duration).join(', ')} seconds in order, total ${data.remake.duration}s. Write exactly that many scenes. Background: ${data.remake.background}, mood: ${data.remake.mood}. Use original instrumental only, no named artists or recognisable songs. Identity comes only from selected references, never source likeness or physical descriptions.` : ''}
@@ -347,7 +352,7 @@ Return JSON {"scenes":[...]}.
       const { value } = await copyJson(WrittenBoard, prompt, 'You are a senior short-form video director writing shot-by-shot storyboards.', 8000);
       const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
       const targetDurations = data.remake ? durationScenes(data.remake.duration) : null;
-      const board = targetDurations ? targetDurations.map((duration,i)=>({...value.scenes[Math.min(i,value.scenes.length-1)],duration, voiceover:data.speechMode==='silent'?'':data.remake?.script.split(/\s+/).slice(Math.floor(data.remake.script.split(/\s+/).length*targetDurations.slice(0,i).reduce((n,s)=>n+s,0)/data.remake.duration),Math.floor(data.remake.script.split(/\s+/).length*targetDurations.slice(0,i+1).reduce((n,s)=>n+s,0)/data.remake.duration)).join(' ')})) : value.scenes;
+      const board = !targetDurations && sourcePlan ? sourcePlan.map((seg, i) => ({ ...value.scenes[Math.min(i, value.scenes.length - 1)]!, duration: seg.duration })) : targetDurations ? targetDurations.map((duration,i)=>({...value.scenes[Math.min(i,value.scenes.length-1)],duration, voiceover:data.speechMode==='silent'?'':data.remake?.script.split(/\s+/).slice(Math.floor(data.remake.script.split(/\s+/).length*targetDurations.slice(0,i).reduce((n,s)=>n+s,0)/data.remake.duration),Math.floor(data.remake.script.split(/\s+/).length*targetDurations.slice(0,i+1).reduce((n,s)=>n+s,0)/data.remake.duration)).join(' ')})) : value.scenes;
       const rows = board.map((sc, i) => {
         const scene = { ...sc, objects: [...sc.objects] };
         if(data.remake){ const words=scene.voiceover; scene.audio=`${data.speechMode==='voiceover'?`Clear audible natural narration: ${words}.`: 'No speech.'} ${data.remake.background==='none'?'No background music.':data.remake.background==='instrumental'?'Original instrumental, no vocals or recognisable song.':'Natural ambience.'} ${data.remake.mood}`.slice(0,300); }

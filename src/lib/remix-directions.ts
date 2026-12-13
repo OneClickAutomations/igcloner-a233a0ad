@@ -77,15 +77,19 @@ export function prefillRemixScenes(source: any, direction: Direction, instructio
         remakeEdits: direction.edits ?? {}, sourceTimingNote: multi ? `Part ${seg.part + 1} of ${seg.parts} of source shot ${i + 1} (${start}s–${end}s)` : Math.abs(end - start - duration) < 0.05 ? 'Source shot timing retained' : `Source shot ${Math.round((end - start) * 10) / 10}s; clip ${duration}s (nearest supported length), beats scaled to fit` };
     });
   }
-  return shots.map((shot, i) => {
-    const start = Number(shot.start ?? 0), end = Number(shot.end ?? start + 8);
+  // Same length rule as the faithful remake: the clips add up to the original (or chosen) length.
+  const plan = planReelSegments(shots, reelTargetSeconds(sourceReelSeconds(source, shots), length.seconds), length.detail ?? 'shots');
+  return plan.map(seg => {
+    const shot = shots[seg.shot], i = seg.shot, start = seg.sourceStart, end = seg.sourceEnd;
+    const multi = seg.parts > 1, firstPart = seg.part === 0, lastPart = seg.part === seg.parts - 1;
+    const partNote = !multi ? '' : `\nThis clip is part ${seg.part + 1} of ${seg.parts} of one continuous shot. ${firstPart ? 'Begin the action; it is still in progress when the clip ends.' : lastPart ? 'Continue seamlessly from the previous clip and finish the action.' : 'Continue seamlessly from the previous clip; the action is still in progress when the clip ends.'}`;
     const planned = direction.scenes?.[i];
     const message = instructions.match(/\b(?:message|lesson)\s+(?:about|is)\s+([^.;\n]+)/i)?.[1] ?? direction.changes.message;
     const action = planned?.action ?? `${direction.changes.subject} ${customObject ? `demonstrates a new practical use of ${customObject}` : 'demonstrates one concrete step'} to illustrate ${message}. ${i===0?'Begin with the hook reveal.':i===shots.length-1?'Finish with the visible payoff.':'Advance the demonstration by one clear beat.'}`;
     const objects = planned?.objects ? [...planned.objects] : [{ name: direction.changes.subject, state: 'visible in the new setting, ready to demonstrate' }];
     if (customObject && !objects.some(o=>o.name===customObject)) objects.push({name:customObject,state:'clearly visible and ready for the demonstration'});
     for (const name of referencedActionObjects(action)) if (!objects.some(o => `${o.name} ${o.state}`.toLowerCase().includes(name))) objects.push({ name, state: 'visible in its starting position, ready for the action' });
-    const duration = supportedShotDuration(end - start);
+    const duration = seg.duration;
     const base = SceneInput.parse({
       ...planned, environment: customSetting ?? planned?.environment ?? direction.changes.setting, action,
       endState: planned?.endState ?? `The demonstration finishes with a visible result supporting: ${direction.changes.message}`,
@@ -97,7 +101,9 @@ export function prefillRemixScenes(source: any, direction: Direction, instructio
     });
     const prompts = buildScenePrompts({ ...base, stillPrompt: undefined, motionPrompt: undefined });
     const notes = instructions.trim() ? `\nAdditional owner direction: ${stripIdentity(instructions)}` : '';
-    return { ...base, stillPrompt: `${prompts.stillPrompt}${notes}`, motionPrompt: `${prompts.motionPrompt}${notes}`, sourceStart:start,sourceEnd:end,sourceTimingNote: end-start===duration ? 'Source shot timing retained' : `Source shot ${Math.round((end-start)*10)/10}s; clip ${duration}s (supported 4/6/8s length)` };
+    return { ...base, stillPrompt: `${prompts.stillPrompt}${notes}`, motionPrompt: `${prompts.motionPrompt}${partNote}${notes}`, sourceStart:start,sourceEnd:end,sourceShotIndex:i,
+      ...(multi ? { segment: { part: seg.part, parts: seg.parts }, ...(firstPart ? {} : { startsFromPreviousEnd: true }) } : {}),
+      sourceTimingNote: multi ? `Part ${seg.part + 1} of ${seg.parts} of source shot ${i + 1} (${start}s–${end}s)` : Math.abs(end-start-duration) < 0.05 ? 'Source shot timing retained' : `Source shot ${Math.round((end-start)*10)/10}s; clip ${duration}s (nearest supported length)` };
   });
 }
 /** Resumed drafts land on the faithful remake unless the owner clicked another card in the current flow. */
