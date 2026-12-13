@@ -3,7 +3,7 @@ export type PairScene = {
   still_path?: string | null; end_still_path?: string | null; approved_at?: string | null; approved_revision?: number | null;
   revision?: number; end_approved_at?: string | null; duration?: number; scene_input?: unknown;
 };
-type Flags = { startsFromPreviousEnd?: boolean; keyMomentEnd?: boolean };
+type Flags = { startsFromPreviousEnd?: boolean; keyMomentEnd?: boolean; segment?: { part: number; parts: number } };
 const flags = (s: PairScene) => ((s.scene_input ?? {}) as Flags);
 
 /** The pictures still to draw for a shot, in order. A key-moment second half starts on the first half's end still. */
@@ -20,6 +20,7 @@ export function pairCredits(perStill: number, scenes: PairScene[]): number {
 }
 export function stillLabels(s: PairScene): { start: string; end: string } {
   const f = flags(s);
+  if (f.segment) return { start: f.startsFromPreviousEnd ? 'Continues' : 'Start', end: 'End' };
   return { start: f.startsFromPreviousEnd ? 'Key moment' : 'Start', end: f.keyMomentEnd ? 'Key moment' : 'End' };
 }
 export function startApproved(s: PairScene) { return Boolean(s.still_path && s.approved_at && s.approved_revision === s.revision); }

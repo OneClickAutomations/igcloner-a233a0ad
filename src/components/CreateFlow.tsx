@@ -21,7 +21,12 @@ import { createInspirationProject } from '@/lib/inspiration.functions';
 import { prefillRemixStoryboard } from '@/lib/video-remake.functions';
 import { applyKeyMoment } from '@/lib/inspiration.functions';
 import { writeHookSentence } from '@/lib/create-flow.functions';
-import { faithfulDirection } from '@/lib/remix-directions';
+import { faithfulDirection, sourceShots } from '@/lib/remix-directions';
+import { REEL_MAX_SECONDS, REEL_MIN_SECONDS, planReelSegments, reelFrameTimes, reelPlanSeconds, reelTargetSeconds, sourceReelSeconds } from '@/lib/reel-plan';
+import { captureVideoFrames } from '@/lib/source-frames';
+import { getSourceKeyframes, saveSourceFrames } from '@/lib/keyframes.functions';
+import { clipVideoCredits } from '@/lib/video-models';
+import { Slider } from './ui/slider';
 import { getLibraryContent, saveLibraryContent } from '@/lib/content-library.functions';
 import { listResearchReports, getResearchReport, createResearchReport, generateContentIdeas, getContentIdea } from '@/lib/research.functions';
 import { confirmRights, getCopyModeContext } from '@/lib/clone-copy.functions';
@@ -137,6 +142,18 @@ export function CreateFlow() {
   const navigate = useNavigate(), qc = useQueryClient();
   const saveFn = useServerFn(saveCreationDraft), loadFn = useServerFn(loadCreationDraft), draftsFn = useServerFn(listCreationDrafts), sourcesFn = useServerFn(creationSources);
   const analysisFn = useServerFn(getAnalysisById), libraryFn = useServerFn(getLibraryContent);
+  const framesFn = useServerFn(getSourceKeyframes), saveFramesFn = useServerFn(saveSourceFrames);
+  /** Free: saves a frame of the original video at the start and end of every clip, so each picture copies the real moment. */
+  const captureFrames = async (analysisId: string, times: number[]) => {
+    const have = await framesFn({ data: { analysisId } });
+    const missing = times.filter(t => !have.frames.some(f => Math.abs(f.time - t) <= 0.35));
+    if (!missing.length) return;
+    if (!have.videoUrl) throw new Error('No saved video.');
+    let batch: { time: number; base64: string }[] = [];
+    const flush = async () => { if (batch.length) { const frames = batch; batch = []; await saveFramesFn({ data: { analysisId, frames } }); } };
+    await captureVideoFrames(have.videoUrl, missing, async (time, base64) => { batch.push({ time, base64 }); if (batch.length >= 4) await flush(); });
+    await flush();
+  };
   const createFn = useServerFn(createProject), updateFn = useServerFn(updateProject), filmFn = useServerFn(createInspirationProject), prepareFn = useServerFn(prefillRemixStoryboard), ideaFn = useServerFn(getContentIdea), wrapupFn = useServerFn(saveLibraryContent), keyMomentFn = useServerFn(applyKeyMoment), hookFn = useServerFn(writeHookSentence);
   const [hookWriting, setHookWriting] = useState(false), hookAsked = useRef('');
   const [state, setState] = useState<FlowState>(EMPTY_FLOW), [id, setId] = useState('');
@@ -228,6 +245,13 @@ export function CreateFlow() {
   }, [state, ready]);
 
   const steps = flowSteps(state.kind), index = Math.max(0, steps.indexOf(state.stepKey));
+  /** The reel's length and clip plan, shown before anything is made. Defaults to the original's length. */
+  const reel = (() => {
+    const shots = sourceShots(analysis); if (!shots.length) return null;
+    const source = sourceReelSeconds(analysis, shots), seconds = reelTargetSeconds(source, state.changes.seconds); if (seconds === null) return null;
+    const plan = planReelSegments(shots, seconds, state.changes.detail ?? 'shots'), original = source === null ? null : Math.round(source);
+    return { seconds, original, matches: seconds === reelTargetSeconds(source), planned: reelPlanSeconds(plan), clips: plan.length, pictures: plan.reduce((n, p) => n + (p.part === 0 ? 2 : 1), 0), credits: plan.reduce((n, p) => n + clipVideoCredits({ seconds: p.duration, hasEndFrame: true }), 0) };
+  })();
   const flushEngines = async () => { const tasks: Promise<unknown>[] = []; window.dispatchEvent(new CustomEvent('creation-save', { detail: { tasks } })); await Promise.all(tasks); };
 
   /** One project per Create run, linked to the source analysis; made when the owner leaves "Make it yours". */
@@ -262,7 +286,9 @@ export function CreateFlow() {
     const direction = { ...faithfulDirection(analysis), edits: remakeEdits(s.changes) };
     const speechMode = speechModeFor(s.changes);
     let noShots = false;
-    try { await prepareFn({ data: { projectId, direction, instructions, referenceIds: [], speechMode, replace: !!s.preparedKey } }); }
+    const shots = sourceShots(analysis), seconds = reelTargetSeconds(sourceReelSeconds(analysis, shots), s.changes.seconds), detail = s.changes.detail ?? 'shots';
+    if (shots.length && s.analysisId) await captureFrames(s.analysisId, reelFrameTimes(planReelSegments(shots, seconds, detail))).catch(() => toast.warning('We could not read frames from the original video, so your pictures will be drawn from its description instead.'));
+    try { await prepareFn({ data: { projectId, direction, instructions, referenceIds: [], speechMode, replace: !!s.preparedKey, detail, ...(seconds ? { seconds } : {}) } }); }
     catch (e) { if (/No source shots/i.test((e as Error).message)) noShots = true; else throw e; }
     // When the confirmed hook turns on one instant, that shot gets a key-moment still (free; the owner can switch it off per shot).
     if (!noShots) await keyMomentFn({ data: { projectId, hook: confirmedHook(s.hook) } }).catch(() => {});
@@ -386,6 +412,14 @@ export function CreateFlow() {
             <Group title={KIND_QUESTIONS[state.kind].setting}><Chips label={KIND_QUESTIONS[state.kind].setting} value={state.changes.setting} options={[{ id: 'keep', label: 'Keep' }, { id: 'change', label: 'Change' }]} onChange={setting => change({ setting })}/>{state.changes.setting === 'change' && <Input aria-label="Describe the new setting" placeholder={state.kind === 'carousel' ? 'e.g. clean cream background with bold black type' : 'e.g. a rooftop at sunset'} value={state.changes.settingNote} onChange={e => change({ settingNote: e.target.value })}/>}</Group>
             <Group title={KIND_QUESTIONS[state.kind].text}><Chips label={KIND_QUESTIONS[state.kind].text} value={state.changes.text} options={[{ id: 'keep', label: 'Keep words' }, { id: 'rewrite', label: 'Rewrite' }]} onChange={text => change({ text })}/>{state.changes.text === 'rewrite' && <Input aria-label="New on-screen words" placeholder="The new words to show" value={state.changes.textNote} onChange={e => change({ textNote: e.target.value })}/>}</Group>
             {state.kind === 'reel' && <Group title="Sound"><Chips label="Sound" value={state.changes.sound} options={[{ id: 'music', label: 'Keep style with new music' }, { id: 'voiceover', label: 'Voiceover' }, { id: 'none', label: 'None' }]} onChange={sound => change({ sound })}/></Group>}
+            {state.kind === 'reel' && reel && <>
+              <Group title="Length"><div className="flex flex-wrap items-baseline justify-between gap-2"><p className="text-2xl font-bold tabular-nums">{reel.seconds} seconds</p><p className="text-sm text-review-muted">{reel.original === null ? 'Up to one minute' : reel.matches ? 'Same length as the original' : `The original is ${reel.original} seconds`}</p></div>
+                <Slider aria-label="Reel length in seconds" className="py-3" min={REEL_MIN_SECONDS} max={REEL_MAX_SECONDS} step={2} value={[reel.seconds]} onValueChange={v => change({ seconds: v[0] ?? 0 })}/>
+                {!reel.matches && reel.original !== null && <Button variant="outline" size="sm" className="self-start" onClick={() => change({ seconds: 0 })}>Match the original</Button>}</Group>
+              <Group title="How closely to copy it"><Chips label="How closely to copy it" value={state.changes.detail ?? 'shots'} options={[{ id: 'shots', label: 'Shot by shot' }, { id: 'frames', label: 'Frame by frame' }]} onChange={detail => change({ detail })}/>
+                <p className="text-sm text-review-muted">{(state.changes.detail ?? 'shots') === 'frames' ? 'A new pair of pictures about every 4 seconds, each copied from that exact moment of the original. Closest match, more pictures to approve.' : 'One clip for each stretch of the original, up to 10 seconds each. Fewer pictures to approve.'}</p>
+                <p className="text-sm font-medium">Your reel: {reel.planned} seconds in {reel.clips} clip{reel.clips === 1 ? '' : 's'} · {reel.pictures} pictures to approve · about {reel.credits} video credits to animate.</p></Group>
+            </>}
             <Group title="Anything else?"><Textarea aria-label="Anything else to change" className="min-h-24 text-base" placeholder="Optional. Say it in your own words." value={state.changes.note} onChange={e => change({ note: e.target.value.slice(0, 1200) })}/></Group>
           </div></ReviewCard>}
           <div role="status" aria-live="polite" className="review-card !p-5"><p className="text-xs font-semibold uppercase tracking-wide text-review-muted">Your plan</p><p className="mt-2 break-words text-lg font-semibold leading-snug">{changeSummary(state.changes, state.kind, ideaOnly)}</p>{confirmedHook(state.hook) && <p className="mt-2 break-words text-sm text-review-muted">Built around: “{confirmedHook(state.hook)}”</p>}{state.projectId && <p className="mt-3 text-sm text-status-warning">Changing these choices rebuilds your shot list. Pictures you already made stay in your history.</p>}</div>

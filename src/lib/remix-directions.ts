@@ -3,6 +3,7 @@ import { SceneInput, buildScenePrompts, referencedActionObjects, stripIdentity, 
 import { sourceLookBrief } from './look-brief';
 import { ACTION_COSTS } from './credits';
 import { FAITHFUL_ID, cleanOnScreenText, faithfulScene } from './faithful-remake';
+import { frameNear, planReelSegments, reelTargetSeconds, sourceReelSeconds, type ReelDetail } from './reel-plan';
 
 export const REMIX_IDEAS_COST = ACTION_COSTS.captionPack;
 export const RemixDirection = z.object({
@@ -51,20 +52,29 @@ export function startingDirections(source: any): Direction[] {
   ];
 }
 /** One editable scene per saved shot; preserve source timing separately from provider-supported clip timing. */
-export function prefillRemixScenes(source: any, direction: Direction, instructions: string, referenceIds: string[], speech: 'voiceover'|'silent', exactLikenessAllowed = false): (SceneDraft & { sourceStart: number; sourceEnd: number; sourceTimingNote: string })[] {
+export function prefillRemixScenes(source: any, direction: Direction, instructions: string, referenceIds: string[], speech: 'voiceover'|'silent', exactLikenessAllowed = false, length: { seconds?: number | null; detail?: ReelDetail } = {}): (SceneDraft & { sourceStart: number; sourceEnd: number; sourceTimingNote: string; sourceShotIndex?: number })[] {
   const shots = sourceShots(source);
   const customSetting = instructions.match(/\b(?:in|at|use)\s+(?:a |an |the )?([^.;\n]*?\b(?:workshop|studio|garden|gym|kitchen|office|beach|park|classroom|store))\b/i)?.[1];
   const customObject = instructions.match(/\band\s+(?:a |an |the )?([^,;.\n]+?)(?=;|,|\.|$)/i)?.[1];
   if (direction.faithful || direction.id === FAITHFUL_ID) {
     const dna = source?.dna ?? source?.dna_analysis ?? {}; const video = source?.evidence?.video ?? dna.verifiedVideo ?? {};
-    return shots.map((shot, i) => {
-      const start = Number(shot.start ?? 0), end = Number(shot.end ?? start + 8), duration = supportedShotDuration(end - start);
-      const refs = (source?.evidence?.remakeRefs ?? {}) as any;
+    // The remake runs as long as the original (or the length the owner chose): long shots become back-to-back clips.
+    const refs = (source?.evidence?.remakeRefs ?? {}) as any;
+    const segments = planReelSegments(shots, reelTargetSeconds(sourceReelSeconds(source, shots), length.seconds), length.detail ?? 'shots');
+    return segments.map((seg, n) => {
+      const shot = shots[seg.shot], i = seg.shot, start = seg.sourceStart, end = seg.sourceEnd, duration = seg.duration;
+      const multi = seg.parts > 1, firstPart = seg.part === 0, lastPart = seg.part === seg.parts - 1;
+      const own = (refs.keyframes ?? []).filter((k: any) => k.shot === i);
+      const captured = { first: frameNear(refs.frames, start + (firstPart ? 0.05 : 0)) ?? (firstPart ? own.find((k: any) => k.pos === 'first')?.path : undefined), last: frameNear(refs.frames, Math.max(start, end - (lastPart ? 0.15 : 0))) ?? (lastPart ? own.find((k: any) => k.pos === 'last')?.path : undefined) };
+      const mine = segments.filter(x => x.shot === seg.shot), whole = mine.reduce((t, x) => t + x.duration, 0), from = segments.slice(0, n).filter(x => x.shot === seg.shot).reduce((t, x) => t + x.duration, 0);
+      const partNote = !multi ? '' : `This clip is part ${seg.part + 1} of ${seg.parts} of one continuous ${whole}s shot. The full shot is described below; show ONLY what happens from ${from}s to ${from + duration}s of it (${start}s to ${end}s of the original video). ${firstPart ? 'Begin the action; it is still in progress when the clip ends.' : lastPart ? 'Continue seamlessly from the previous clip and finish the action.' : 'Continue seamlessly from the previous clip; the action is still in progress when the clip ends.'} `;
       const brief = sourceLookBrief(source, i);
-      const scene = faithfulScene({...shot, openingPose: brief.openingPose !== 'unclear' ? brief.openingPose : shot.openingPose}, { appearance: refs.appearance, keyframes: (refs.keyframes ?? []).filter((k: any) => k.shot === i), edits: direction.edits, hasCharacterRef: referenceIds.length > 0, duration, pacing: video.pacing, audio: shot.audioSummary ?? video.audio?.description, speech, exactLikenessAllowed });
+      const scene = faithfulScene({...shot, openingPose: brief.openingPose !== 'unclear' ? brief.openingPose : shot.openingPose}, { appearance: refs.appearance, keyframes: own, edits: direction.edits, hasCharacterRef: referenceIds.length > 0, duration, ...(multi ? { timeline: whole } : {}), pacing: video.pacing, audio: shot.audioSummary ?? video.audio?.description, speech, exactLikenessAllowed });
       const notes = instructions.trim() ? `\nOwner notes: ${cleanOnScreenText(instructions) && instructions.trim()}` : '';
-      return { ...scene, lookBrief: brief, openingPose: brief.openingPose, stillPrompt: `${scene.stillPrompt}${notes}`.slice(0, 5000), motionPrompt: `${scene.motionPrompt}${notes}`.slice(0, 5000), referenceIds, voiceover: '', sourceStart: start, sourceEnd: end,
-        remakeEdits: direction.edits ?? {}, sourceTimingNote: end - start === duration ? 'Source shot timing retained' : `Source shot ${Math.round((end - start) * 10) / 10}s; clip ${duration}s (supported 4/6/8s length), beats scaled to fit` };
+      const keyframes = Object.fromEntries(Object.entries({ ...(multi ? {} : scene.keyframes), ...captured }).filter(([, v]) => v)) as typeof scene.keyframes;
+      return { ...scene, keyframes, lookBrief: brief, openingPose: brief.openingPose, stillPrompt: `${scene.stillPrompt}${notes}`.slice(0, 5000), motionPrompt: `${partNote}${scene.motionPrompt}${notes}`.slice(0, 5000), referenceIds, voiceover: '', sourceStart: start, sourceEnd: end, sourceShotIndex: i,
+        ...(multi ? { segment: { part: seg.part, parts: seg.parts }, ...(firstPart ? {} : { startsFromPreviousEnd: true }), ...(lastPart ? {} : { endState: `Mid-action, exactly as the original looks at ${end}s` }) } : {}),
+        remakeEdits: direction.edits ?? {}, sourceTimingNote: multi ? `Part ${seg.part + 1} of ${seg.parts} of source shot ${i + 1} (${start}s–${end}s)` : Math.abs(end - start - duration) < 0.05 ? 'Source shot timing retained' : `Source shot ${Math.round((end - start) * 10) / 10}s; clip ${duration}s (nearest supported length), beats scaled to fit` };
     });
   }
   return shots.map((shot, i) => {

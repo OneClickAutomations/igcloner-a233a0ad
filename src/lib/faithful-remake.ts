@@ -35,7 +35,7 @@ function props(onScreen: unknown): string[] {
   return String(onScreen ?? '').split(/[,;]/).map(s => s.trim()).filter(Boolean).filter(p => !/@|_|\d{2,}/.test(p));
 }
 
-export function faithfulScene(shot: any, opts: { edits?: RemakeEdits; hasCharacterRef: boolean; duration: 4 | 6 | 8; pacing?: string; audio?: string; speech: 'voiceover' | 'silent'; appearance?: Partial<Appearance> | null; keyframes?: KeyframeRef[]; exactLikenessAllowed?: boolean }) {
+export function faithfulScene(shot: any, opts: { edits?: RemakeEdits; hasCharacterRef: boolean; duration: number; /** Seconds of the whole shot when this clip is one part of it. */ timeline?: number; pacing?: string; audio?: string; speech: 'voiceover' | 'silent'; appearance?: Partial<Appearance> | null; keyframes?: KeyframeRef[]; exactLikenessAllowed?: boolean }) {
   const e = opts.edits ?? {};
   const subject = shot?.subjects?.[0] ?? {};
   const action = stripIdentity(String(subject.action ?? shot?.action ?? 'performs the same action'));
@@ -63,7 +63,7 @@ export function faithfulScene(shot: any, opts: { edits?: RemakeEdits; hasCharact
   ].filter(Boolean).join(' ');
   const motionPrompt = [
     `Single continuous ${framing} shot in ${settingLine}.`,
-    `${person}, wearing ${outfit}: ${motionBeats(`${action} ${stripIdentity(String(shot?.action ?? ''))}`, opts.duration)}`,
+    `${person}, wearing ${outfit}: ${motionBeats(`${action} ${stripIdentity(String(shot?.action ?? ''))}`, opts.timeline ?? opts.duration)}`,
     liftPhysics(action),
     `Camera stays ${shot?.camera ?? 'static'}. Pacing: ${opts.pacing ?? 'as the source'}.`,
     `Audio: ${opts.speech === 'voiceover' ? 'clear original voiceover; ' : ''}${opts.audio ?? 'natural room ambience'}; no source recording or song.`,

@@ -30,6 +30,10 @@ export type FlowChanges = {
   text: 'keep' | 'rewrite'; textNote: string;
   sound: 'music' | 'voiceover' | 'none';
   note: string;
+  /** Reel length in seconds; 0 means the same length as the original. */
+  seconds?: number;
+  /** How finely a reel is copied: one clip per stretch of a shot, or a new clip about every 4 seconds. */
+  detail?: 'shots' | 'frames';
 };
 export const DEFAULT_CHANGES: FlowChanges = { person: 'same', personNote: '', outfit: 'keep', outfitNote: '', setting: 'keep', settingNote: '', text: 'keep', textNote: '', sound: 'music', note: '' };
 
@@ -132,7 +136,7 @@ export function changeSummary(c: FlowChanges, kind: FlowKind = 'reel', ideaOnly 
     ...(kind === 'carousel' ? [] : [c.outfit === 'keep' ? 'the same outfit' : `${c.outfit === 'color' ? 'the same outfit in a new colour' : 'a new outfit style'}${c.outfitNote.trim() ? ` (${c.outfitNote.trim()})` : ''}`]),
     c.setting === 'keep' ? (kind === 'carousel' ? 'the same look and background' : kind === 'image' ? 'the same background' : 'the same setting') : `${kind === 'carousel' ? 'a new look and background' : kind === 'image' ? 'a new background' : 'a new setting'}${c.settingNote.trim() ? ` (${c.settingNote.trim()})` : ''}`,
     c.text === 'keep' ? (kind === 'reel' ? 'the same on-screen words' : 'the same words') : `${kind === 'reel' ? 'rewritten on-screen words' : 'rewritten words'}${c.textNote.trim() ? ` (${c.textNote.trim()})` : ''}`,
-    ...(kind === 'reel' ? [c.sound === 'music' ? 'new music in the same style' : c.sound === 'voiceover' ? 'a voiceover' : 'no sound added'] : []),
+    ...(kind === 'reel' ? [c.sound === 'music' ? 'new music in the same style' : c.sound === 'voiceover' ? 'a voiceover' : 'no sound added', c.seconds ? `${c.seconds} seconds long` : 'the same length as the original', ...(c.detail === 'frames' ? ['copied frame by frame'] : [])] : []),
   ];
   return `We’ll recreate this with: ${parts.join(', ')}.${c.note.trim() ? ` Also: ${c.note.trim()}` : ''}`;
 }

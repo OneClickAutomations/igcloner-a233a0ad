@@ -98,7 +98,7 @@ export const getSourceKeyframes = createServerFn({ method: 'POST' }).middleware(
     const videoUrl = video ? (await supabaseAdmin.storage.from(BUCKET).createSignedUrl(video.path, 300)).data?.signedUrl ?? null : null;
     const refs = ((a.evidence as any)?.remakeRefs ?? {}) as { keyframes?: KeyframeRef[]; appearance?: unknown; appearanceUsage?: unknown };
     const keyframes = await Promise.all((refs.keyframes ?? []).map(async k => ({ ...k, preview: (await supabaseAdmin.storage.from(BUCKET).createSignedUrl(k.path, 900)).data?.signedUrl ?? null })));
-    return { videoUrl, plan: keyframePlan(sourceShots(a)), keyframes, appearance: refs.appearance ?? null };
+    return { videoUrl, plan: keyframePlan(sourceShots(a)), keyframes, appearance: refs.appearance ?? null, frames: ((refs as { frames?: { time: number; path: string }[] }).frames ?? []).map(f => ({ time: f.time })) };
   });
 
 async function writeRefs(id: string, update: (r: any) => any) {
@@ -122,6 +122,25 @@ export const saveSourceKeyframe = createServerFn({ method: 'POST' }).middleware(
     if (error) throw new Error(error.message);
     await writeRefs(data.analysisId, r => ({ ...r, keyframes: [...(r.keyframes ?? []).filter((k: KeyframeRef) => !(k.shot === data.shot && k.pos === data.pos)), { shot: data.shot, pos: data.pos, time: data.time, path }] }));
     return { path };
+  });
+
+/** Free: browser-captured JPEG frames of the owner's saved source video at given moments, used as the guide for each clip's pictures. */
+export const saveSourceFrames = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ analysisId: z.string().uuid(), frames: z.array(z.object({ time: z.number().min(0).max(600), base64: z.string().max(1_500_000) })).min(1).max(6) }).parse(v))
+  .handler(async ({ data, context }) => {
+    await ownedAnalysis(context.supabase, context.userId, data.analysisId);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const saved: { time: number; path: string }[] = [];
+    for (const f of data.frames) {
+      const bytes = Uint8Array.from(atob(f.base64), c => c.charCodeAt(0));
+      if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error('Frame must be a JPEG.');
+      const path = `${context.userId}/${data.analysisId}/keyframes/t${Math.round(f.time * 100)}.jpg`;
+      const { error } = await supabaseAdmin.storage.from(BUCKET).upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
+      if (error) throw new Error(error.message);
+      saved.push({ time: f.time, path });
+    }
+    await writeRefs(data.analysisId, r => ({ ...r, frames: [...((r.frames ?? []) as { time: number; path: string }[]).filter(o => !saved.some(n => n.path === o.path)), ...saved].sort((a, b) => a.time - b.time) }));
+    return { saved: saved.length };
   });
 
 /** Style-only appearance pass over the saved keyframes (no identity). Included free; refusals return a clear message. */
