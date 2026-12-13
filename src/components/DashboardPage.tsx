@@ -250,10 +250,11 @@ const TYPE_BADGE: Record<string, string> = {
 
 function DashboardPageInner() {
   const navigate = useNavigate();
+  const { user } = getRouteApi("/_authenticated").useRouteContext();
   const [showGetApp, setShowGetApp] = useState(false);
   const [detailId, setDetailId] = useState<"analyses" | "clones" | "saved" | "active" | null>(null);
   useEffect(() => {
-    const update = () => setShowGetApp(!isAppInstallHidden());
+    const update = () => setShowGetApp(!isAppInstallHidden(user.user_metadata));
     const onInstalled = () => {
       try { dismissAppInstall(localStorage); } catch {}
       setShowGetApp(false);
@@ -268,10 +269,9 @@ function DashboardPageInner() {
       window.removeEventListener("appinstalled", onInstalled);
       displayMode.removeEventListener("change", update);
     };
-  }, []);
+  }, [user.user_metadata]);
   const [analyses, setAnalyses] = useState<AnalysisItem[]>([]);
   const queryClient = useQueryClient();
-  const { user } = getRouteApi("/_authenticated").useRouteContext();
   const [loading, setLoading] = useState(true);
   const [heroUrl, setHeroUrl] = useState("");
   const [openingAnalysis, setOpeningAnalysis] = useState(false);

@@ -7,6 +7,7 @@ import "./auth-page.css";
 import { STUDIO_PRICING } from "@/lib/studio-pricing";
 import { PLANS } from "@/lib/credits";
 import characterAsset from "@/assets/igcloner-hooded-mascot.webp.asset.json";
+import { appSignInDestination } from "@/lib/app-install-account";
 
 const character = characterAsset.url;
 
@@ -42,14 +43,14 @@ export function AuthPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setLoading(false);
     if (error) {
       toast.error(error.message);
       return;
     }
     toast.success("Welcome back!");
-    navigate({ to: "/get-app", replace: true });
+    navigate({ to: appSignInDestination(data.user?.user_metadata), replace: true });
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -79,7 +80,8 @@ export function AuthPage() {
       return;
     }
     if (result.redirected) return;
-    navigate({ to: "/get-app", replace: true });
+    const { data } = await supabase.auth.getSession();
+    navigate({ to: appSignInDestination(data.session?.user.user_metadata), replace: true });
   };
 
   const isSignin = mode === "signin";

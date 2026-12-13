@@ -4,6 +4,9 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AnalysisResumer } from "@/components/AnalysisResumer";
+import { useEffect } from "react";
+import { hasAccountAppDismissal, isAppInstallHidden } from "@/lib/app-install";
+import { rememberAccountAppDismissal } from "@/lib/app-install-account";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -18,6 +21,12 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const { user } = Route.useRouteContext();
+  useEffect(() => {
+    // Carry earlier browser dismissals and installed-app detection onto the account.
+    if (!hasAccountAppDismissal(user.user_metadata) && isAppInstallHidden(user.user_metadata)) {
+      void rememberAccountAppDismissal().catch(() => { /* Preserve the local dismissal if offline. */ });
+    }
+  }, [user.id, user.user_metadata]);
   return (
     <SidebarProvider>
       <AnalysisResumer userId={user.id} />

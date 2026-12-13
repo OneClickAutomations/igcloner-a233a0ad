@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AuthPage } from "@/components/AuthPage";
 import { supabase } from "@/integrations/supabase/client";
+import { appSignInDestination } from "@/lib/app-install-account";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/auth")({
     // This public page only chooses the destination; the protected layout
     // and every private server function still validate the user remotely.
     const { data } = await supabase.auth.getSession();
-    if (data.session) throw redirect({ to: "/get-app", replace: true });
+    if (data.session) throw redirect({ to: appSignInDestination(data.session.user.user_metadata), replace: true });
   },
   head: () => ({
     meta: [

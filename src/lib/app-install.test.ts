@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APP_INSTALL_DISMISSED_KEY, dismissAppInstall, isAppInstallHidden, shouldSkipAppInstall } from "./app-install";
+import { APP_INSTALL_ACCOUNT_KEY, APP_INSTALL_DISMISSED_KEY, dismissAppInstall, hasAccountAppDismissal, isAppInstallHidden, shouldSkipAppInstall } from "./app-install";
 
 describe("app install reminders", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -18,6 +18,16 @@ describe("app install reminders", () => {
   });
   it("shows the first reminder before installation or dismissal", () => {
     expect(shouldSkipAppInstall(false, false, false)).toBe(false);
+  });
+  it("keeps a returning user's reminder hidden on a browser with no saved dismissal", () => {
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    expect(isAppInstallHidden({ [APP_INSTALL_ACCOUNT_KEY]: true })).toBe(true);
+  });
+  it("does not treat an unset account choice as a dismissal for a new user", () => {
+    expect(hasAccountAppDismissal({})).toBe(false);
+    expect(hasAccountAppDismissal({ [APP_INSTALL_ACCOUNT_KEY]: false })).toBe(false);
   });
   it("hides the dashboard CTA when dismissal is saved", () => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });

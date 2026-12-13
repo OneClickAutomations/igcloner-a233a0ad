@@ -1,12 +1,22 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { hasPendingSourceUrl } from "@/lib/pending-source-url";
 import { useEffect, useState } from "react";
 import { Share, PlusSquare, Download, Check, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { APP_INSTALL_DISMISSED_KEY, dismissAppInstall, shouldSkipAppInstall } from "@/lib/app-install";
+import { hasAccountAppDismissal, isAppInstallHidden } from "@/lib/app-install";
+import { rememberAccountAppDismissal } from "@/lib/app-install-account";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/get-app")({
   ssr: false,
+  beforeLoad: async ({ context }) => {
+    if (!isAppInstallHidden(context.user.user_metadata)) return;
+    // Upgrade earlier browser-only dismissals so future logins on other devices also skip this page.
+    if (!hasAccountAppDismissal(context.user.user_metadata)) {
+      try { await rememberAccountAppDismissal(); } catch { /* Existing local dismissal remains valid. */ }
+    }
+    throw redirect({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true });
+  },
   validateSearch: (search: Record<string, unknown>): { manual?: boolean } => (
     search["manual"] === true || search["manual"] === "true" ? { manual: true } : {}
   ),
@@ -28,37 +38,41 @@ type Deferred = Event & { prompt: () => Promise<void>; userChoice: Promise<{ out
 
 function GetAppPage() {
   const navigate = useNavigate();
-  const { manual } = Route.useSearch();
   const [platform, setPlatform] = useState<"ios" | "android" | "desktop" | null>(null);
   const [deferred, setDeferred] = useState<Deferred | null>(null);
   const [installed, setInstalled] = useState(false);
   const [dontShow, setDontShow] = useState(false);
-  const rememberDismissal = () => { try { dismissAppInstall(localStorage); } catch {} };
-  const go = () => { rememberDismissal(); navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true }); };
+  const [saving, setSaving] = useState(false);
+  const go = async () => {
+    setSaving(true);
+    try {
+      await rememberAccountAppDismissal();
+      await navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true });
+    } catch {
+      setDontShow(false);
+      toast.error("We couldn't save your choice to your account. Please try again.");
+    } finally { setSaving(false); }
+  };
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
-    let dismissed = false;
-    try { dismissed = Boolean(localStorage.getItem(APP_INSTALL_DISMISSED_KEY)); } catch {}
-    if (standalone) rememberDismissal();
-    if (shouldSkipAppInstall(manual === true, standalone, dismissed)) { navigate({ to: hasPendingSourceUrl() ? "/app" : "/dashboard", replace: true }); return; }
     setInstalled(standalone);
     const ua = navigator.userAgent;
     const ios = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
     setPlatform(ios ? "ios" : /Android/.test(ua) ? "android" : "desktop");
     const onPrompt = (e: Event) => { e.preventDefault(); setDeferred(e as Deferred); };
-    const onInstalled = () => { setInstalled(true); go(); };
+    const onInstalled = () => { setInstalled(true); void go(); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
-  }, [navigate, manual]);
+  }, [navigate]);
 
   const install = async () => {
     if (!deferred) return;
     await deferred.prompt();
     const { outcome } = await deferred.userChoice;
     setDeferred(null);
-    if (outcome === "accepted") { setInstalled(true); go(); }
+    if (outcome === "accepted") { setInstalled(true); await go(); }
   };
 
   if (!platform) return null;
@@ -89,10 +103,10 @@ function GetAppPage() {
       </div>
 
       <label className="mt-6 flex cursor-pointer items-center gap-3 text-base text-foreground">
-        <input type="checkbox" checked={dontShow} onChange={(e) => { setDontShow(e.target.checked); if (e.target.checked) go(); }} className="h-5 w-5 accent-primary" />
+        <input type="checkbox" checked={dontShow} disabled={saving} onChange={(e) => { setDontShow(e.target.checked); if (e.target.checked) void go(); }} className="h-5 w-5 accent-primary" />
         Don't show this again
       </label>
-      <Button variant="ghost" onClick={go} className="mt-3 rounded-full">{installed ? "Continue to dashboard" : "Skip for now"}</Button>
+      <Button variant="ghost" onClick={() => void go()} disabled={saving} className="mt-3 rounded-full">{saving ? "Saving your choice…" : installed ? "Continue to dashboard" : "Skip for now"}</Button>
     </div>
   );
 }

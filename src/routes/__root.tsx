@@ -16,6 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { CookieConsent } from "@/components/CookieConsent";
 import { dismissAppInstall } from "@/lib/app-install";
+import { rememberAccountAppDismissal } from "@/lib/app-install-account";
 
 function NotFoundComponent() {
   return (
@@ -152,6 +153,9 @@ function RootComponent() {
   useEffect(() => {
     const rememberInstalled = () => {
       try { dismissAppInstall(localStorage); } catch {}
+      void supabase.auth.getSession().then(({ data }) => {
+        if (data.session) return rememberAccountAppDismissal();
+      }).catch(() => { /* Installed state remains saved locally while offline. */ });
     };
     const displayMode = window.matchMedia("(display-mode: standalone)");
     const checkInstalled = () => {
