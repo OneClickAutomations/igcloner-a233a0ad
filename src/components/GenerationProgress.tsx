@@ -15,9 +15,9 @@ export function plainError(msg?: string): string {
 }
 
 /** Shared progress display for every AI generation: ring, plain-words stage, time left, per-item status, error + retry. */
-export function GenerationProgress({ status = 'running', stage, startedAt, expectedSeconds, percent, items, error, refunded, onRetry, compact, note }: {
+export function GenerationProgress({ status = 'running', stage, startedAt, expectedSeconds, percent, items, error, refunded, onRetry, compact, note, inline = false, exact = false }: {
   status?: 'running' | 'done' | 'error'; stage: string; startedAt: number; expectedSeconds: number; percent?: number;
-  items?: JobItem[]; error?: string; refunded?: boolean; onRetry?: () => void; compact?: boolean; note?: string;
+  items?: JobItem[]; error?: string; refunded?: boolean; onRetry?: () => void; compact?: boolean; note?: string; inline?: boolean; exact?: boolean;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [mounted, setMounted] = useState(false);
@@ -26,7 +26,7 @@ export function GenerationProgress({ status = 'running', stage, startedAt, expec
   const elapsed = Math.max(0, (now - startedAt) / 1000);
   const itemPct = items?.length ? (items.filter(i => i.state === 'done').length / items.length) * 100 : undefined;
   const real = percent ?? itemPct;
-  const pct = Math.round(status === 'done' ? 100 : status === 'error' ? (real ?? 0) : estimatePercent(elapsed, expectedSeconds, real));
+  const pct = Math.round(status === 'done' ? 100 : status === 'error' || exact ? (real ?? 0) : estimatePercent(elapsed, expectedSeconds, real));
   const small = compact && status !== 'running';
   const size = small ? 64 : 120, r = small ? 26 : 52, c = 2 * Math.PI * r, sw = small ? 6 : 10;
   const display = (
@@ -41,14 +41,14 @@ export function GenerationProgress({ status = 'running', stage, startedAt, expec
       </div>
       <div className="min-w-0 flex-1">
         <p className={`${compact ? 'text-base' : 'text-lg'} font-semibold`}>{status === 'error' ? 'That didn’t work' : stage}</p>
-        {status === 'running' && <p className="text-sm text-muted-foreground">{remainingLabel(elapsed, expectedSeconds)}{note ? ` · ${note}` : ''}</p>}
+        {status === 'running' && <p className="text-sm text-muted-foreground">{exact ? note : `${remainingLabel(elapsed, expectedSeconds)}${note ? ` · ${note}` : ''}`}</p>}
         {status === 'error' && <><p className="text-sm text-foreground">{plainError(error)}</p>{refunded && <p className="flex items-center gap-1 text-sm font-semibold text-foreground"><Check className="size-4 text-status-success"/>Credits refunded</p>}{onRetry && <Button size="sm" variant="outline" className="mt-2" onClick={onRetry}><RotateCcw className="size-4"/> Retry</Button>}</>}
-        {items && items.length > 1 && <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">{items.map(i => <li key={i.label} className="flex items-center gap-1.5">
+        {items && (inline || items.length > 1) && <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">{items.map(i => <li key={i.label} className="flex items-center gap-1.5">
           {i.state === 'done' ? <Check className="size-4 text-status-success"/> : i.state === 'running' ? <Loader2 className="size-4 animate-spin text-accent-primary"/> : i.state === 'failed' ? <AlertTriangle className="size-4 text-status-error"/> : <span className="size-4 rounded-full border-2 border-border"/>}
-          <span>{i.label}</span><span className="text-muted-foreground">{i.state === 'done' ? '' : i.state === 'running' ? 'working…' : i.state === 'failed' ? 'failed' : 'waiting'}</span></li>)}</ul>}
+          <span>{i.label}</span><span className="text-muted-foreground">{i.state === 'done' ? 'ready' : i.state === 'running' ? 'working…' : i.state === 'failed' ? 'failed' : 'waiting'}</span></li>)}</ul>}
       </div>
     </div>
   );
-  if (status === 'running') return mounted ? createPortal(<div className="generation-focus" aria-label="Generation in progress">{display}</div>, document.body) : null;
+  if (status === 'running' && !inline) return mounted ? createPortal(<div className="generation-focus" aria-label="Generation in progress">{display}</div>, document.body) : null;
   return display;
 }

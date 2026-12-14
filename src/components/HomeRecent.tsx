@@ -13,7 +13,7 @@ const TONE: Record<Row['tab'], string> = { progress: 'bg-muted-foreground', rend
 /** Recent projects and saved progress, displayed below the dashboard introduction. */
 export function HomeRecent() {
   const load = useServerFn(listContentLibrary), loadDrafts = useServerFn(listCreationDrafts);
-  const { data } = useQuery({ queryKey: ['content-library'], queryFn: () => load(), staleTime: 30_000 });
+  const { data } = useQuery({ queryKey: ['content-library'], queryFn: () => load(), staleTime: 30_000, refetchInterval: query => query.state.data?.items.some((i: { rendering?: boolean }) => i.rendering) ? 8000 : false });
   const { data: drafts = [] } = useQuery({ queryKey: ['creation-drafts'], queryFn: () => loadDrafts(), staleTime: 30_000 });
   const items = (data?.items ?? []) as any[], ids = new Set(items.map(i => i.id));
   const rows: Row[] = [

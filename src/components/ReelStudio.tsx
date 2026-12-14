@@ -339,7 +339,7 @@ export function ReelStudio({ embeddedProjectId, wizardStage, speechMode }: { emb
     setVideoError(null);
     setQueuePos(null);
     try {
-      await gen.run({ slot: "video", title: "Your video clip", stage: "Sending your scene to the animator…", expectedSeconds: 90, doneLabel: "Your video is ready — saved to your content library", paid: true, long: true, resultSelector: "#reel-video" }, async (ctx) => {
+      await gen.run({ slot: "video", title: "Your video clip", stage: "Sending your scene to the animator…", inline: true, note: 'Estimated progress · Waiting for the video service to finish.', expectedSeconds: 90, doneLabel: "Your video is ready — saved to your content library", paid: true, long: true, resultSelector: "#reel-video" }, async (ctx) => {
       const speaks=videoAudio&&(speechMode??project.data?.user_preferences?.speechMode??'voiceover')!=='silent';
       const lines=doc?.scenes?.map(s=>s.voiceover).filter(Boolean).join(' ') || doc?.hook?.text || angle;
       const spoken=lines?.split(/\s+/).slice(0,Math.floor(videoDuration*2.5)).join(' ');

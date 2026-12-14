@@ -42,7 +42,7 @@ export function FilmShotReview({data,busy,run,refresh,value,onChange,onAssemble,
     const batch=confirmation;if(!batch)return;setConfirmation(null);
     const items=batch.items.map(i=>({label:`Shot ${i.scene.scene_order+1}`,state:'waiting' as 'waiting'|'running'|'done'|'failed'}));setProgress('');
     try{
-      await gen.run({slot:'shots',title:batch.items.length>1?'Your regenerated shots':'Your regenerated shot',stage:'Sending your shot to the animator…',expectedSeconds:120*batch.items.length,doneLabel:batch.items.length>1?'Your new shots are ready':'Your new shot is ready',paid:true,long:true,items,resultSelector:'[aria-label="Selected shot version"]',jobId:`shots-${batch.items[0]?.scene.project_id}`},async ctx=>{
+      await gen.run({slot:'shots',inline:true,exact:true,note:'Progress advances as shots finish. Waiting shots run one at a time.',title:batch.items.length>1?'Your regenerated shots':'Your regenerated shot',stage:'Sending your shot to the animator…',expectedSeconds:120*batch.items.length,doneLabel:batch.items.length>1?'Your new shots are ready':'Your new shot is ready',paid:true,long:true,items,resultSelector:'[aria-label="Selected shot version"]',jobId:`shots-${batch.items[0]?.scene.project_id}`},async ctx=>{
       for(let i=0;i<batch.items.length;i++){
         const item=batch.items[i];items[i].state='running';ctx.setItems([...items]);ctx.setStage(`Animating shot ${item.scene.scene_order+1} · ${i+1} of ${batch.items.length}…`);
         const started=await animate({data:{sceneId:item.scene.id,model,requestKey:crypto.randomUUID(),revision:item.q.revision,confirmedCredits:item.q.customerCredits??0}});
@@ -52,6 +52,7 @@ export function FilmShotReview({data,busy,run,refresh,value,onChange,onAssemble,
           await new Promise(resolve=>setTimeout(resolve,8000));await recover();
           const latest=await load({data:{projectId:item.scene.project_id}});
           const a=latest.attempts.find(a=>a.id===started.attemptId);await refresh();
+          ctx.setStage(a?.status==='queued'?`Shot ${item.scene.scene_order+1} is queued`:a?.status==='collecting'?`Saving shot ${item.scene.scene_order+1}`:`Animating shot ${item.scene.scene_order+1} · ${i+1} of ${batch.items.length}`);
           if(a?.status==='completed'){items[i].state='done';ctx.setItems([...items]);break;}
           if(a?.status==='failed'||a?.status==='submission_unknown'){items[i].state='failed';ctx.setItems([...items]);}
           if(a?.status==='failed'||a?.status==='submission_unknown')throw new Error(friendlyVideoError(a.failure_reason)??'Shot stopped. Your previous versions are safe.');
