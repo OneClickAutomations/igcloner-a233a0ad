@@ -6,7 +6,7 @@ import { listContentLibrary } from '@/lib/content-library.functions';
 import { listCreationDrafts } from '@/lib/creation-drafts.functions';
 import { STATUS_LABEL, isFlowDraft, libraryTab, type LibraryTab } from '@/lib/create-flow';
 
-type Row = { key: string; title: string; format: string; tab: LibraryTab | 'rendering'; date: string; thumbnail?: string; analysisId?: string; to: '/create' | '/app' | '/library'; search: Record<string, string> };
+type Row = { key: string; title: string; format: string; tab: LibraryTab | 'rendering'; date: string; note?: string | null; thumbnail?: string; analysisId?: string; to: '/create' | '/app' | '/library'; search: Record<string, string> };
 const LABEL: Record<Row['tab'], string> = { ...STATUS_LABEL, rendering: 'Rendering' };
 const TONE: Record<Row['tab'], string> = { progress: 'bg-muted-foreground', rendering: 'bg-status-warning', ready: 'bg-status-success', published: 'bg-accent-primary', scheduled: 'bg-status-warning' };
 
@@ -19,7 +19,7 @@ export function HomeRecent() {
   const rows: Row[] = [
     ...(drafts as any[]).filter(d => !d.state?.projectId || !ids.has(d.state.projectId)).map((d): Row => ({ key: d.id, title: d.title || 'Untitled project', format: String(d.state?.kind ?? d.state?.format ?? 'draft'), tab: 'progress', date: d.updated_at, analysisId: d.state?.analysisId || undefined, to: isFlowDraft(d.state) ? '/create' : '/app', search: { draftId: d.id } })),
     ...items.map((i): Row => { const d = (drafts as any[]).find(x => x.state?.projectId === i.id); const tab = libraryTab(i); const copy = i.user_preferences?.cloneMethod === 'A0' || i.user_preferences?.cloneMethod === 'A1'; const inCreate = i.format === 'film' || ((i.format === 'image' || i.format === 'carousel') && !copy);
-      return { key: i.id, title: i.title, format: i.format === 'film' ? 'reel' : i.format, tab: tab === 'progress' && i.rendering === true ? 'rendering' : tab, date: i.updated_at ?? i.created_at, thumbnail: i.thumbnail || undefined, analysisId: i.analysis_id || d?.state?.analysisId || undefined, ...(d ? { to: isFlowDraft(d.state) ? '/create' as const : '/app' as const, search: { draftId: d.id } } : inCreate ? { to: '/create' as const, search: { projectId: i.id } } : { to: '/library' as const, search: { projectId: i.id } }) }; }),
+      return { key: i.id, title: i.title, format: i.format === 'film' ? 'reel' : i.format, tab: tab === 'progress' && i.rendering === true ? 'rendering' : tab, note: i.renderNote, date: i.updated_at ?? i.created_at, thumbnail: i.thumbnail || undefined, analysisId: i.analysis_id || d?.state?.analysisId || undefined, ...(d ? { to: isFlowDraft(d.state) ? '/create' as const : '/app' as const, search: { draftId: d.id } } : inCreate ? { to: '/create' as const, search: { projectId: i.id } } : { to: '/library' as const, search: { projectId: i.id } }) }; }),
   ].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 6);
   // A project with nothing made yet shows the post it came from, so every tile is a real picture.
   const sourceIds = [...new Set(rows.filter(r => !r.thumbnail && r.analysisId).map(r => r.analysisId as string))].sort();
@@ -34,7 +34,7 @@ export function HomeRecent() {
           <span className="relative block aspect-[4/5] overflow-hidden bg-muted">
             {src ? <img src={src} alt={r.title} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"/>
               : <span className="flex h-full w-full items-end p-3 text-left text-lg font-bold leading-tight text-foreground/70">{r.title}</span>}
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/90 px-2.5 py-1 text-xs font-semibold text-foreground backdrop-blur"><span className={`size-1.5 rounded-full ${TONE[r.tab]}`}/>{LABEL[r.tab]}</span>
+            <span className="absolute left-2 top-2 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/90 px-2.5 py-1 text-xs font-semibold text-foreground backdrop-blur"><span className={`size-1.5 rounded-full ${TONE[r.tab]}`}/>{r.tab === 'rendering' && r.note ? r.note : LABEL[r.tab]}</span>
           </span>
           <span className="block p-3"><span className="block truncate font-semibold">{r.title}</span><span className="block text-sm capitalize text-muted-foreground">{r.format} · {new Date(r.date).toLocaleDateString()}</span></span></Link></li>; })}</ul>}
     </div>

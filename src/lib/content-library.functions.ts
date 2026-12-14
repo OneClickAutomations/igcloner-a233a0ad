@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
-import { LIVE_CLIP, LIVE_RENDER, isRendering } from './create-flow';
+import { LIVE_CLIP, LIVE_RENDER, isRendering, renderingNote } from './create-flow';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
@@ -71,7 +71,15 @@ async function libraryRows(context: any, id?: string) {
       thumbnail = media.find(m => m.type === 'image')?.url ?? '';
     }
     const source = analyses?.find((a: any) => a.id === p.analysis_id);
-    return { ...p, project_data: pd, media, thumbnail, source_url: p.source_url ?? source?.instagram_url, source_account: p.source_account ?? source?.source_account, job: jr.data?.find((j: any) => j.project_id === p.id) ?? null, finished: p.format !== 'film' || !!renders.data?.find((r: any) => r.project_id === p.id), rendering: p.format === 'film' && isRendering((liveClips.data ?? []).filter((c: any) => c.project_id === p.id).map((c: any) => c.status), (liveRenders.data ?? []).filter((r: any) => r.project_id === p.id).map((r: any) => r.status)) };
+    return { ...p, project_data: pd, media, thumbnail, source_url: p.source_url ?? source?.instagram_url, source_account: p.source_account ?? source?.source_account, job: jr.data?.find((j: any) => j.project_id === p.id) ?? null, finished: p.format !== 'film' || !!renders.data?.find((r: any) => r.project_id === p.id), ...(() => {
+      // Scenes waiting in the saved queue count as animating, so the badge does not drop out between clips.
+      const clips = (liveClips.data ?? []).filter((c: any) => c.project_id === p.id).map((c: any) => c.status), joins = (liveRenders.data ?? []).filter((r: any) => r.project_id === p.id).map((r: any) => r.status);
+      const waiting = Array.isArray((p as any).animation_queue?.items) && (p as any).animation_queue.items.length > 0 && !(p as any).pause_reason;
+      const mine = (scenes.data ?? []).filter((s: any) => s.project_id === p.id);
+      const clipsDone = mine.filter((s: any) => (attempts.data ?? []).some((a: any) => a.scene_id === s.id && a.scene_revision === s.revision)).length;
+      const animating = p.format === 'film' && (isRendering(clips, []) || waiting), joining = p.format === 'film' && isRendering([], joins);
+      return { rendering: animating || joining, renderNote: renderingNote({ animating, joining, clipsDone, clipsTotal: mine.length }) };
+    })() };
   }));
 }
 

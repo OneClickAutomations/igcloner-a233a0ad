@@ -200,3 +200,12 @@ describe('links that are not one post', () => {
     expect(linkProblem('https://www.instagram.com/reels/')).toEqual({ kind: 'not_a_post' });
   });
 });
+
+import { renderingNote } from './create-flow';
+describe('what Home and Library say while a video is being made', () => {
+  it('shows the step and how many clips are done out of how many', () => {
+    expect(renderingNote({ animating: true, joining: false, clipsDone: 5, clipsTotal: 9 })).toBe('Animating · 5 of 9 clips');
+    expect(renderingNote({ animating: false, joining: true, clipsDone: 9, clipsTotal: 9 })).toBe('Joining your clips');
+    expect(renderingNote({ animating: false, joining: false, clipsDone: 5, clipsTotal: 9 })).toBeNull();
+  });
+});

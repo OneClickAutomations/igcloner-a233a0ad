@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { GenerationProgress } from './GenerationProgress';
-import { finishJob, startJob, type JobItem } from '@/lib/generation-jobs';
+import { finishJob, slideTo, startJob, type JobItem } from '@/lib/generation-jobs';
 
 export type GenRunOpts = {
   /** Which ring slot to show this job in (lets one component host several actions). */
@@ -26,6 +26,8 @@ export function useGenJob() {
     const jobId = opts.jobId ?? `${slot}-${Date.now()}`;
     const retry = () => { run(opts, fn).catch(() => {}); };
     setLive(l => ({ ...l, [slot]: { opts, stage: opts.stage, startedAt: Date.now(), status: 'running', items: opts.items, retry } }));
+    // In-page progress can sit away from the button that started it, so bring it into view.
+    if (opts.inline) setTimeout(() => slideTo(`[data-gen-slot="${slot}"]`), 80);
     startJob({ id: jobId, kind: slot, title: opts.title, href: window.location.pathname + window.location.search, expectedSeconds: opts.expectedSeconds, doneLabel: opts.doneLabel, long: opts.long });
     try {
       const r = await fn({ setStage: stage => patch(slot, { stage }), setItems: items => patch(slot, { items }), setPercent: percent => patch(slot, { percent }) });

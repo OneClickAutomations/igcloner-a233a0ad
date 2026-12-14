@@ -244,6 +244,13 @@ export function isRendering(clipStatuses: (string | null | undefined)[], renderS
   return clipStatuses.some(s => (LIVE_CLIP as readonly string[]).includes(String(s))) || renderStatuses.some(s => (LIVE_RENDER as readonly string[]).includes(String(s)));
 }
 
+/** What Home and Library say about a video that is still being made: the step, and how many clips are done out of how many. */
+export function renderingNote(x: { animating: boolean; joining: boolean; clipsDone: number; clipsTotal: number }): string | null {
+  if (x.joining) return 'Joining your clips';
+  if (x.animating) return x.clipsTotal ? `Animating · ${Math.min(x.clipsDone, x.clipsTotal)} of ${x.clipsTotal} clips` : 'Animating';
+  return null;
+}
+
 // ── Research → Create ────────────────────────────────────────────────
 /** Reel / Carousel / Image from a scraped post type ("Video", "Sidecar", "Image") or an idea format ("Reel", "Story", "Post"). */
 export function kindFromPostType(type: unknown): FlowKind {
