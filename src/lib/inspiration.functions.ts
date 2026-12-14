@@ -10,14 +10,6 @@ import { matchSourceVoice } from './voice-match';
 
 const Id = z.string().uuid();
 const Resolution = z.enum(['720p','1080p']).default('720p');
-/** What the shot needs from a video model: its length, whether an end frame exists, and whether it shows a real person. */
-async function shotNeeds(supabase: any, userId: string, s: any, requested: z.infer<typeof StudioModel>) {
-  const { data: project } = await supabase.from('video_inspiration_projects').select('analysis_id').eq('id', s.project_id).maybeSingle();
-  const { likenessAllowed } = await import('./clone-copy.functions');
-  const likeness = await likenessAllowed(supabase, userId, project?.analysis_id);
-  const { data: refs } = await supabase.from('reference_assets').select('id,kind,storage_path,enabled,project_id').eq('user_id', userId);
-  return { seconds: s.duration as number, hasEndFrame: Boolean(s.end_still_path), realPerson: sceneHasRealPerson(s, refs ?? [], likeness), requested };
-}
 export const getInspirationStudio = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ projectId: Id.optional() }).parse(d))
   .handler(async ({ data, context }) => {
@@ -152,7 +144,7 @@ export const inspirationQuote = createServerFn({ method: 'POST' }).middleware([r
     const { data: s } = await context.supabase.from('storyboard_scenes').select('*').eq('id', data.sceneId).single();
     if (!s) throw new Error('Scene not found.');
     const conversion = STUDIO_PRICING.workspaceCreditUsd;
-    const clip = data.operation === 'animate' ? planClip({ ...await shotNeeds(context.supabase, context.userId, s, data.model), resolution: data.resolution }) : null;
+    const clip = data.operation === 'animate' ? planClip({ ...await (await import('./animation-queue.server')).shotNeeds(context.supabase, context.userId, s, data.model), resolution: data.resolution }) : null;
     const rate = clip?.rate ?? null;
     const cost = clip ? clip.workspaceCredits : STUDIO_PRICING.stillWorkspaceCredits;
     const customerCredits = cost === null ? null : data.operation==='animate' ? videoCreditsForWorkspace(cost) : priceFromWorkspaceCost(cost, conversion);
@@ -169,43 +161,29 @@ export const inspirationQuote = createServerFn({ method: 'POST' }).middleware([r
 
 export const animateInspirationScene = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ sceneId: Id, model: StudioModel, requestKey: Id, revision: z.number().int(), confirmedCredits: z.number().int().nonnegative(), resolution: Resolution, audio: z.boolean().default(false) }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { data: s } = await context.supabase.from('storyboard_scenes').select('*').eq('id', data.sceneId).single();
+  .handler(async ({ data, context }): Promise<{ attemptId: string | null; queued: boolean }> => {
+    const { data: s } = await context.supabase.from('storyboard_scenes').select('id,project_id').eq('id', data.sceneId).single();
     if (!s) throw new Error('Scene not found.');
-    const { assertAnimationReady } = await import('./inspiration');
-    assertAnimationReady({ ...s, action_objects: s.action_objects as any, object_checks: s.object_checks as unknown as ObjectCheck[] });
-    if (!s.end_still_path || !s.end_approved_at) throw new Error('Generate and approve the end still before animation.');
-    if (data.revision !== s.revision) throw new Error('The scene changed. Review a new quote.');
-    const clip = planClip({ ...await shotNeeds(context.supabase, context.userId, s, data.model), resolution: data.resolution });
-    const price = clip.videoCredits;
-    if (price !== data.confirmedCredits) throw new Error('The price changed. Confirm a new quote.');
     const key = process.env['LOVABLE_API_KEY']; if (!key) throw new Error('AI connection is not configured.');
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const referenceIds = (s.scene_input as {referenceIds?:string[]})?.referenceIds;
-    let referenceQuery = context.supabase.from('reference_assets').select('id').eq('user_id', context.userId);
-    referenceQuery = Array.isArray(referenceIds) ? referenceQuery.in('id', referenceIds) : referenceQuery.eq('enabled', true).or(`project_id.is.null,project_id.eq.${s.project_id}`);
-    const { data: refs } = await referenceQuery;
-    const { data: claim, error } = await supabaseAdmin.rpc('claim_inspiration_attempt', { p_user: context.userId, p_scene: s.id, p_request: data.requestKey, p_operation: 'animate', p_model: clip.model, p_billed: price, p_workspace: clip.workspaceCredits, p_references: (refs ?? []).map(r => r.id) });
-    if (error) throw new Error(error.message);
-    const c = claim as any;
-    if (c.busy) throw new Error('A scene is already generating. The queue is sequential.');
-    if (c.existing) return { attemptId: c.attempt.id };
-    const history=Array.isArray(s.review_history)?s.review_history:[];
-    const last=history.at(-1) as {instruction?:string;revision?:number}|undefined;
-    const promptSnapshot=`${s.motion_prompt}${last?.revision===s.revision&&last.instruction?`\nRequested change: ${last.instruction}`:''}`;
-    const {error:snapshotError}=await supabaseAdmin.from('scene_attempts').update({prompt_snapshot:promptSnapshot,seconds:clip.seconds,resolution:clip.resolution,generate_audio:data.audio}).eq('id',c.attempt.id).eq('status','claimed');
-    if(snapshotError){await supabaseAdmin.rpc('fail_inspiration_attempt',{p_attempt:c.attempt.id,p_reason:'Shot instructions could not be saved.'});throw new Error('Shot instructions could not be saved. Credits refunded.');}
-    try {
-      const { submitApprovedAttempt } = await import('./inspiration.server');
-      await submitApprovedAttempt({...c.attempt,prompt_snapshot:promptSnapshot,seconds:clip.seconds,resolution:clip.resolution,generate_audio:data.audio}, key);
-    } catch (e) {
-      const status = (e as any).status;
-      if ([402,403,404].includes(status)) await supabaseAdmin.from('video_inspiration_projects').update({ pause_reason: (e as Error).message }).eq('id', s.project_id);
-      const { data: current } = await supabaseAdmin.from('scene_attempts').select('status').eq('id', c.attempt.id).single();
-      if (current?.status !== 'submission_unknown') await supabaseAdmin.rpc('fail_inspiration_attempt', { p_attempt: c.attempt.id, p_reason: (e as Error).message });
-      throw e;
-    }
-    return { attemptId: c.attempt.id };
+    const { startAnimation, enqueueAnimation } = await import('./animation-queue.server');
+    const r = await startAnimation(context.userId, data, key);
+    if (!r.busy) return { attemptId: r.attemptId, queued: false };
+    // Another clip of this video is still animating: this one waits its turn at the confirmed price instead of failing.
+    await enqueueAnimation(s.project_id, context.userId, [data]);
+    return { attemptId: null, queued: true };
+  });
+
+/** One click for many scenes: saves them as the video's queue and starts the first; the server starts each next one. */
+export const queueInspirationAnimation = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ projectId: Id, model: StudioModel, resolution: Resolution, audio: z.boolean().default(false), items: z.array(z.object({ sceneId: Id, revision: z.number().int(), confirmedCredits: z.number().int().nonnegative() })).min(1).max(40) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: scenes } = await context.supabase.from('storyboard_scenes').select('id').eq('project_id', data.projectId).in('id', data.items.map(i => i.sceneId));
+    if ((scenes ?? []).length !== new Set(data.items.map(i => i.sceneId)).size) throw new Error('Scene not found.');
+    const key = process.env['LOVABLE_API_KEY']; if (!key) throw new Error('AI connection is not configured.');
+    const { enqueueAnimation, advanceAnimationQueue } = await import('./animation-queue.server');
+    await enqueueAnimation(data.projectId, context.userId, data.items.map(i => ({ ...i, requestKey: crypto.randomUUID(), model: data.model, resolution: data.resolution, audio: data.audio })));
+    await advanceAnimationQueue(data.projectId, key);
+    return { queued: data.items.length };
   });
 
 const FIRST_HALF = 'Play only the first half, ending on the key moment. ', SECOND_HALF = 'Continue from the key moment to the end. ', KEY_END = 'The key moment in the middle of this action: ';

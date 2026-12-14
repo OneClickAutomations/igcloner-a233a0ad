@@ -2122,6 +2122,7 @@ export type Database = {
       video_inspiration_projects: {
         Row: {
           analysis_id: string | null
+          animation_queue: NonNullable<Json>
           aspect_ratio: string
           audio_observations: NonNullable<Json>
           created_at: string
@@ -2138,6 +2139,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           analysis_id?: string | null
+          animation_queue?: NonNullable<Json>
           aspect_ratio?: string
           audio_observations?: NonNullable<Json>
           created_at?: string
@@ -2153,6 +2155,7 @@ export type Database = {
         }
         Update: {
           analysis_id?: string | null
+          animation_queue?: NonNullable<Json>
           aspect_ratio?: string
           audio_observations?: NonNullable<Json>
           created_at?: string
@@ -2372,6 +2375,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      inspiration_collector_has_work: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       prefill_inspiration_storyboard: {

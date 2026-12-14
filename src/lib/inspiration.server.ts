@@ -117,5 +117,11 @@ export async function collectPending(apiKey: string, owner?: string) {
       }
     }
   }
+  // Start the next waiting scene of any video whose current clip has settled.
+  let waiting = (supabaseAdmin as any).from('video_inspiration_projects').select('id,animation_queue').is('pause_reason', null).order('updated_at', { ascending: false }).limit(200);
+  if (owner) waiting = waiting.eq('user_id', owner);
+  const { data: queued } = await waiting;
+  const { advanceAnimationQueue, queueItems } = await import('./animation-queue.server');
+  for (const p of queued ?? []) if (queueItems(p.animation_queue).length) await advanceAnimationQueue(p.id, apiKey).catch(() => {});
   return collected;
 }

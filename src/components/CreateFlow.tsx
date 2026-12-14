@@ -321,7 +321,7 @@ export function CreateFlow() {
   const production = state.production ?? {};
   const setProduction = (p: Record<string, unknown>) => patch({ production: p });
   const studio = (props: { stage: 'make' | 'deliver'; focus?: 'stills' | 'animate'; section?: 'sound' | 'review' }) => state.projectId ? <Suspense fallback={<p className="flex items-center gap-2 py-10"><Loader2 className="size-4 animate-spin"/>Loading your project…</p>}>
-    {state.kind === 'reel' ? <InspirationStudio projectId={state.projectId} wizardStage={props.stage} makeFocus={props.focus} deliverySection={props.section} speechMode={speechModeFor(state.changes)} wizardDraft={production} onWizardDraft={setProduction} onContinue={props.focus === 'stills' ? () => go('animate') : undefined} onBackToMake={() => go('animate')} onPrepareScenes={() => go('yours')}/>
+    {state.kind === 'reel' ? <InspirationStudio projectId={state.projectId} wizardStage={props.stage} makeFocus={props.focus} deliverySection={props.section} speechMode={speechModeFor(state.changes)} wizardDraft={production} onWizardDraft={setProduction} onContinue={props.focus === 'stills' ? () => go('animate') : props.focus === 'animate' ? () => go('sound') : undefined} onBackToMake={() => go('animate')} onPrepareScenes={() => go('yours')}/>
       : state.kind === 'image' ? <ImageStudio embeddedProjectId={state.projectId} wizardStage={props.stage}/> : <CarouselStudio embeddedProjectId={state.projectId} wizardStage={props.stage}/>}
   </Suspense> : null;
   const beats = analysis ? beatCards(analysis) : [];

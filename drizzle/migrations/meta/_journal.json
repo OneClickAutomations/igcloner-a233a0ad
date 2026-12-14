@@ -246,6 +246,13 @@
       "when": 1797129613778,
       "tag": "0034_analysis_single_flight_and_longer_grace",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797214340657,
+      "tag": "0035_server_side_animation_queue",
+      "breakpoints": true
     }
   ]
 }

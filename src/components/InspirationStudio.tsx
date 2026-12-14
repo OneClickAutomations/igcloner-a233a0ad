@@ -27,7 +27,7 @@ import { VideoPackAvailability } from './VideoPackAvailability';
 import { CREDIT_BALANCE_KEY } from '@/lib/credits';
 import { clipVideoCredits, type VideoModelChoice, type VideoResolution } from '@/lib/video-models';
 import { STUDIO_MODELS, type SceneDraft, type ObjectCheck, priceFromWorkspaceCost, makeStage, sceneShowsPerson } from '@/lib/inspiration';
-import { getInspirationStudio, createInspirationProject, saveInspirationScene, manageInspirationReference, approveInspirationStill, inspirationQuote, animateInspirationScene, recoverInspirationClips, finishInspirationStill, writeInspirationStoryboard, splitInspirationScene, mergeInspirationScene, approveInspirationEndStill, setSceneNoPerson } from '@/lib/inspiration.functions';
+import { getInspirationStudio, createInspirationProject, saveInspirationScene, manageInspirationReference, approveInspirationStill, inspirationQuote, animateInspirationScene, queueInspirationAnimation, recoverInspirationClips, finishInspirationStill, writeInspirationStoryboard, splitInspirationScene, mergeInspirationScene, approveInspirationEndStill, setSceneNoPerson } from '@/lib/inspiration.functions';
 import { stillFramesToMake, stillLabels, startApproved, endApproved, shotStillsApproved } from '@/lib/still-pairs';
 import { saveCreationDraft } from '@/lib/creation-drafts.functions';
 import { checkStillLook, setLookCorrection } from '@/lib/keyframes.functions';
@@ -56,7 +56,7 @@ export function InspirationStudio({ onContinue, makeFocus, deliverySection, proj
     await saveCreation({data:{id,step:5,title:data.selected.title,state:{...EMPTY_CREATION,format:'film',title:data.selected.title,projectId:data.selected.id,analysisId:data.selected.analysis_id??undefined,production:{publishPlaceholder:publish}},completed:false}});
     toast.success('Video draft saved.');await navigate(publish?{to:'/app',search:{draftId:id}}:{to:'/projects'});
   };
-  const create = useServerFn(createInspirationProject), save = useServerFn(saveInspirationScene), refs = useServerFn(manageInspirationReference), approve = useServerFn(approveInspirationStill), quote = useServerFn(inspirationQuote), animate = useServerFn(animateInspirationScene), recover = useServerFn(recoverInspirationClips), finish = useServerFn(finishInspirationStill), write = useServerFn(writeInspirationStoryboard);
+  const create = useServerFn(createInspirationProject), save = useServerFn(saveInspirationScene), refs = useServerFn(manageInspirationReference), approve = useServerFn(approveInspirationStill), quote = useServerFn(inspirationQuote), animate = useServerFn(animateInspirationScene), queueAll = useServerFn(queueInspirationAnimation), recover = useServerFn(recoverInspirationClips), finish = useServerFn(finishInspirationStill), write = useServerFn(writeInspirationStoryboard);
   const [tab, setTab] = useState<'storyboard'|'references'|'observations'|'delivery'>(initialDelivery?'delivery':'storyboard');
   const [newProject, setNewProject] = useState(false), [title, setTitle] = useState(''), [analysisId, setAnalysisId] = useState('');
   const [editing, setEditing] = useState<Scene | 'new' | null>(null), [draft, setDraft] = useState<SceneDraft>(() => { const d = wizardDraft?.sceneDraft as SceneDraft | undefined; return d && !LEGACY_FIXTURE.test(`${d.action} ${d.environment}`) ? d : blank; });
@@ -66,7 +66,10 @@ export function InspirationStudio({ onContinue, makeFocus, deliverySection, proj
   const [audio, setAudio] = useState(wizardDraft?.videoAudio===true);
   const [animationQueue, setAnimationQueue] = useState<string[]>([]);
   const [animationError, setAnimationError] = useState('');
-  const progress = animationProgress(data.scenes, data.attempts, animationQueue);
+  // The waiting list is saved with the video, so it survives leaving the page; the local list only covers the moment before it is saved.
+  const savedQueue = ((data.selected as any)?.animation_queue ?? {}) as { items?: { sceneId: string }[]; error?: string | null };
+  const queuedIds = [...new Set([...(savedQueue.items ?? []).map(i => i.sceneId), ...animationQueue])];
+  const progress = animationProgress(data.scenes, data.attempts, queuedIds);
   const sceneCredits = (x: { duration: number }) => clipVideoCredits({ seconds: x.duration, requested: model, hasEndFrame: Boolean((x as any).end_still_path), realPerson: Boolean((x as any).realPerson), resolution });
   const splitScene = useServerFn(splitInspirationScene), mergeScene = useServerFn(mergeInspirationScene), approveEnd = useServerFn(approveInspirationEndStill), noPersonFn = useServerFn(setSceneNoPerson);
   const [confirmation, setConfirmation] = useState<{ scene: Scene; operation: 'still'|'animate'; frame?: 'first'|'last'; pair?: boolean; q: Awaited<ReturnType<typeof inspirationQuote>> } | null>(null);
@@ -155,6 +158,8 @@ export function InspirationStudio({ onContinue, makeFocus, deliverySection, proj
     const todo = data.scenes.flatMap(s => framesToMake(s).map(frame => ({ s, frame }))); if (!todo.length) return;
     const name = (t: typeof todo[number]) => `Scene ${t.s.scene_order+1} ${stillLabels(t.s)[t.frame === 'first' ? 'start' : 'end'].toLowerCase()}`;
     const jobId = `stills-${projectId}`; const items: JobItem[] = todo.map(t => ({ label: name(t), state: 'waiting' }));
+    // Remembered so a batch cut short by leaving the page continues when the owner comes back.
+    try { localStorage.setItem(`stills-batch-${pid}`, '1'); } catch { /* private mode */ }
     setBatch({ kind: 'stills', items, startedAt: Date.now(), status: 'running' });
     startJob({ id: jobId, kind: 'stills', title: 'Your stills', href: window.location.pathname + window.location.search, expectedSeconds: 40 * todo.length, doneLabel: todo.length > 1 ? 'Your stills are ready' : 'Your still is ready' });
     setBusy(true);
@@ -163,36 +168,37 @@ export function InspirationStudio({ onContinue, makeFocus, deliverySection, proj
       items[k] = { ...items[k], state: 'running' } as JobItem; setBatch(b => b && { ...b, items: [...items] });
       // Each picture gets a fresh quote: drawing the start still changes the shot, and the end still is drawn from it.
       try { const q = await quote({ data: { sceneId: t.s.id, model, operation: 'still' } }); if (!q.available) throw new Error(q.reason ?? 'This still cannot be priced right now.'); await makeStill(t.s, q, t.frame); items[k] = { ...items[k], state: 'done' } as JobItem; await refresh(); }
-      catch (e) { items[k] = { ...items[k], state: 'failed' } as JobItem; setBatch(b => b && { ...b, items: [...items], status: 'error', error: (e as Error).message, refunded: true }); finishJob(jobId, false, { error: (e as Error).message, refunded: true }); setBusy(false); await refresh(); return; }
+      catch (e) { items[k] = { ...items[k], state: 'failed' } as JobItem; setBatch(b => b && { ...b, items: [...items], status: 'error', error: (e as Error).message, refunded: true }); finishJob(jobId, false, { error: (e as Error).message, refunded: true }); if (!leaving.current) localStorage.removeItem(`stills-batch-${pid}`); setBusy(false); await refresh(); return; }
       setBatch(b => b && { ...b, items: [...items] });
     }
+    localStorage.removeItem(`stills-batch-${pid}`);
     setBusy(false); setBatch(b => b && { ...b, status: 'done' }); finishJob(jobId, true, { resultSelector: '#make-scenes' }); setTimeout(() => setBatch(null), 2500);
   };
-  /** Submit animation for every approved scene without a clip; progress then follows the saved attempts (survives refresh). */
+  const resumedStills = useRef(false);
+  useEffect(() => {
+    if (resumedStills.current || !pid || batch || busy || wizardStage !== 'make') return;
+    if (localStorage.getItem(`stills-batch-${pid}`) !== '1' || readPending(pid).length) return;
+    resumedStills.current = true;
+    if (data.scenes.some(s => framesToMake(s).length)) { toast.info('Continuing your pictures where they stopped.'); void createStills(); }
+    else localStorage.removeItem(`stills-batch-${pid}`);
+  }, [pid, batch, busy, data.scenes]);
+  /** One click, total shown on the button: every approved scene without a clip joins the saved queue and the server runs them in order. */
   const animateApproved = async () => {
-    const todo = data.scenes.filter(s => shotStillsApproved(s) && !data.attempts.some(a => a.scene_id === s.id && a.scene_revision === s.revision && a.operation === 'animate' && ['completed',...ACTIVE_ANIMATION_STATUSES].includes(a.status)));
+    const todo = data.scenes.filter(s => shotStillsApproved(s) && !queuedIds.includes(s.id) && !data.attempts.some(a => a.scene_id === s.id && a.scene_revision === s.revision && a.operation === 'animate' && ['completed',...ACTIVE_ANIMATION_STATUSES].includes(a.status)));
     if (!todo.length) return;
     setAnimationQueue(todo.map(s => s.id)); setAnimationError('');
-    startJob({ id: `animate-${projectId}`, kind: 'animate', title: 'Your video clips', href: window.location.pathname + window.location.search, expectedSeconds: 120, doneLabel: 'Your video clips are ready', long: true });
+    startJob({ id: `animate-${projectId}`, kind: 'animate', title: 'Your video clips', href: window.location.pathname + window.location.search, expectedSeconds: 180 * todo.length, doneLabel: 'Your video clips are ready', long: true });
     await run(async () => {
       try {
+        const items: { sceneId: string; revision: number; confirmedCredits: number }[] = [];
         for (const s of todo) {
-          // Wait for the accepted clip to settle before submitting the next paid scene.
-          let current = await qc.fetchQuery(inspirationQuery(projectId));
-          const deadline = Date.now() + 15 * 60_000;
-          while (current.attempts.some(a => ACTIVE_ANIMATION_STATUSES.includes(a.status))) {
-            if (leaving.current) return;
-            if (Date.now() > deadline) throw new Error('The current scene is taking longer than expected. It is still saved in the queue; remaining scenes were not charged. Check its status before continuing.');
-            if (current.attempts.some(a => a.operation === 'animate' && a.status === 'submission_unknown')) throw new Error('A submitted clip is being checked. No new clips were charged. Return here to check its status before continuing.');
-            await new Promise(resolve => setTimeout(resolve, 8000));
-            await recover(); await refresh(); current = await qc.fetchQuery(inspirationQuery(projectId));
-          }
-          if (leaving.current) return;
           const q = await quote({ data: { sceneId: s.id, model, operation: 'animate', resolution, audio } });
-          if (!q.available) throw new Error(q.reason ?? 'Animation cannot be priced right now.');
-          await animate({ data: { sceneId: s.id, model, resolution, audio, requestKey: crypto.randomUUID(), revision: q.revision, confirmedCredits: q.customerCredits ?? 0 } });
-          setAnimationQueue(ids => ids.filter(id => id !== s.id)); await refresh();
+          if (!q.available) { if (!items.length) throw new Error(q.reason ?? 'Animation cannot be priced right now.'); break; }
+          items.push({ sceneId: s.id, revision: q.revision, confirmedCredits: q.customerCredits ?? 0 });
         }
+        await queueAll({ data: { projectId: pid, model, resolution, audio, items } });
+        if (items.length < todo.length) setAnimationError(`${items.length} of ${todo.length} scenes were queued; the rest need more video credits.`);
+        await refresh();
       } catch (e) { setAnimationError((e as Error).message); throw e; }
       finally { setAnimationQueue([]); }
     });
@@ -204,7 +210,7 @@ export function InspirationStudio({ onContinue, makeFocus, deliverySection, proj
       if (c.operation === 'animate') {
         setAnimationQueue([c.scene.id]); setAnimationError('');
         startJob({ id: `animate-${projectId}`, kind: 'animate', title: 'Your video clips', href: window.location.pathname + window.location.search, expectedSeconds: 120, doneLabel: 'Your video clips are ready', long: true });
-        try { await animate({ data: { sceneId: c.scene.id, model, resolution, audio, requestKey, revision: c.q.revision, confirmedCredits: c.q.customerCredits ?? 0 } }); }
+        try { const r = await animate({ data: { sceneId: c.scene.id, model, resolution, audio, requestKey, revision: c.q.revision, confirmedCredits: c.q.customerCredits ?? 0 } }); if (r.queued) toast.info(`Scene ${c.scene.scene_order+1} joined the queue. It starts when the current clip finishes.`); }
         catch(e) { setAnimationError((e as Error).message); throw e; }
         finally { await refresh(); setAnimationQueue([]); }
         return;
@@ -243,8 +249,8 @@ export function InspirationStudio({ onContinue, makeFocus, deliverySection, proj
   const liveAnim = progress.active;
   useEffect(() => { if (!liveAnim && progress.total > 0 && progress.done === progress.total) finishJob(`animate-${projectId}`, true, { resultSelector: '#make-scenes' }); }, [liveAnim, progress.done, progress.total]);
   return <div className={wizardStage ? "wizard-production space-y-6" : "mx-auto max-w-7xl px-4 py-8 sm:px-8"}>
-    {(progress.active || progress.done > 0) && <section aria-label="Video animation progress" className="space-y-2"><GenerationProgress inline exact status={progress.done === progress.total && !progress.active ? 'done' : 'running'} stage={progress.stage} percent={progress.percent} startedAt={progress.startedAt} expectedSeconds={120} items={progress.items} note={`${progress.done} of ${progress.total} clips ready · Progress advances as clips finish. ${progress.uncertain ? 'Submission needs attention; no automatic paid retry.' : animationQueue.length ? 'Scenes run one at a time. Keep this page open for waiting scenes.' : progress.active ? 'Submitted clips keep running after you leave.' : progress.done < progress.total ? 'Use Animate to continue the remaining scenes.' : ''}`}/><Button size="sm" variant="outline" disabled={busy} onClick={() => run(async () => { await recover(); })}><RefreshCw className="size-4"/>Check status</Button></section>}
-    {animationError && <p role="alert" className="text-sm text-destructive">{animationError} Finished clips stay saved. Use Animate to continue the remaining scenes.</p>}
+    {(progress.active || progress.done > 0) && <section aria-label="Video animation progress" className="space-y-2"><GenerationProgress inline exact status={progress.done === progress.total && !progress.active ? 'done' : 'running'} stage={progress.stage} percent={progress.percent} startedAt={progress.startedAt} expectedSeconds={120} items={progress.items} note={`${progress.done} of ${progress.total} clips ready · Progress advances as clips finish. ${progress.uncertain ? 'Submission needs attention; no automatic paid retry.' : queuedIds.length ? 'Scenes run one at a time and keep going if you leave this page.' : progress.active ? 'Submitted clips keep running after you leave.' : progress.done < progress.total ? 'Use Animate to continue the remaining scenes.' : ''}`}/><Button size="sm" variant="outline" disabled={busy} onClick={() => run(async () => { await recover(); })}><RefreshCw className="size-4"/>Check status</Button>{progress.total>0&&progress.done===progress.total&&!progress.active&&makeFocus==='animate'&&onContinue&&<div className="make-step" data-state="current"><span className="make-step-num"><Check className="size-4"/></span><div className="min-w-0 flex-1"><p className="text-lg font-bold">All {progress.total} clips are ready</p><p className="text-sm">They are separate clips until you join them. Add sound if you want it, then put them together into one video.</p><div className="mt-3"><Button size="lg" onClick={onContinue}><Film className="size-5"/>Next: sound, then join my video</Button></div></div></div>}</section>}
+    {(animationError || savedQueue.error) && <p role="alert" className="text-sm text-destructive">{animationError || savedQueue.error} Finished clips stay saved. Use Animate to continue the remaining scenes.</p>}
     {!wizardStage && <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-6">
       <div><div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground"><Film className="size-4"/> Production / Structure-only inspiration</div><h1 className="text-3xl font-bold">Video Inspiration Studio</h1><p className="mt-2 text-sm text-muted-foreground">We match the look and the moves. The face is new unless it’s you or you have permission.</p></div>
       <Button onClick={() => navigate({to:'/app',search:{format:'film'}})}><Plus className="size-4"/> New video</Button>
@@ -258,7 +264,7 @@ export function InspirationStudio({ onContinue, makeFocus, deliverySection, proj
     {wizardStage==='make' && (()=>{
       const n=data.scenes.length, stills=data.scenes.filter(x=>x.still_path).length, approved=data.scenes.filter(x=>shotStillsApproved(x)).length, missing=data.scenes.reduce((t,x)=>t+framesToMake(x).length,0), allMissing=stills===0;
       const perStill=data.stillWorkspaceQuote===null?null:priceFromWorkspaceCost(data.stillWorkspaceQuote,data.usdPerWorkspaceCredit);
-      const toAnimate=data.scenes.filter(x=>shotStillsApproved(x)&&!data.attempts.some(t=>t.scene_id===x.id&&t.scene_revision===x.revision&&t.operation==='animate'&&['completed',...ACTIVE_ANIMATION_STATUSES].includes(t.status)));
+      const toAnimate=data.scenes.filter(x=>shotStillsApproved(x)&&!queuedIds.includes(x.id)&&!data.attempts.some(t=>t.scene_id===x.id&&t.scene_revision===x.revision&&t.operation==='animate'&&['completed',...ACTIVE_ANIMATION_STATUSES].includes(t.status)));
       const animCost=toAnimate.reduce((t,x)=>t+sceneCredits(x),0);
       const cur=missing>0&&stills>0&&approved===0?1:makeStage(n,stills,approved,completed.length);
       if(cur===0)return <div role="status" className="review-card space-y-4"><h2 className="text-xl font-bold">Prepare your scenes first</h2><p className="text-review-muted">No scenes have been saved yet. Go back to Step 4 and choose “Use this direction in my storyboard · 0 credits”. Then return here to create and approve your stills.</p>{onPrepareScenes&&<Button size="lg" onClick={onPrepareScenes}><ArrowLeft className="size-5"/>Prepare scenes · 0 credits</Button>}</div>;

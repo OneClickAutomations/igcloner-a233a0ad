@@ -11,11 +11,11 @@ import {Select,SelectTrigger,SelectContent,SelectItem,SelectValue} from './ui/se
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from './ui/dialog';
 import {changesShotAppearance} from '@/lib/film-review';
 import {saveFilmShotReview} from '@/lib/film-review.functions';
-import {animateInspirationScene,inspirationQuote,recoverInspirationClips,getInspirationStudio} from '@/lib/inspiration.functions';
+import {queueInspirationAnimation,inspirationQuote,recoverInspirationClips,getInspirationStudio} from '@/lib/inspiration.functions';
 import {clipVideoCredits} from '@/lib/video-models';
 type Data=Awaited<ReturnType<typeof getInspirationStudio>>;
 export function FilmShotReview({data,busy,run,refresh,value,onChange,onAssemble,onEditStills}:{data:Data;busy:boolean;run:(f:()=>Promise<unknown>)=>Promise<void>;refresh:()=>Promise<void>;value:Record<string,unknown>;onChange:(v:Record<string,unknown>)=>void;onAssemble:()=>void;onEditStills:()=>void}){
-  const save=useServerFn(saveFilmShotReview),quote=useServerFn(inspirationQuote),animate=useServerFn(animateInspirationScene),recover=useServerFn(recoverInspirationClips),load=useServerFn(getInspirationStudio);
+  const save=useServerFn(saveFilmShotReview),quote=useServerFn(inspirationQuote),queueAll=useServerFn(queueInspirationAnimation),recover=useServerFn(recoverInspirationClips),load=useServerFn(getInspirationStudio);
   const gen=useGenJob();
   const [selected,setSelected]=useState(data.scenes[0]?.id??'');
   const [confirmation,setConfirmation]=useState<{items:{scene:Data['scenes'][number];q:Awaited<ReturnType<typeof inspirationQuote>>;instruction:string}[]}|null>(null);
@@ -41,24 +41,31 @@ export function FilmShotReview({data,busy,run,refresh,value,onChange,onAssemble,
   const execute=async()=>{
     const batch=confirmation;if(!batch)return;setConfirmation(null);
     const items=batch.items.map(i=>({label:`Shot ${i.scene.scene_order+1}`,state:'waiting' as 'waiting'|'running'|'done'|'failed'}));setProgress('');
+    const pid=batch.items[0]?.scene.project_id;if(!pid)return;
+    const before=new Set(data.attempts.map(a=>a.id));
     try{
-      await gen.run({slot:'shots',inline:true,exact:true,note:'Progress advances as shots finish. Waiting shots run one at a time.',title:batch.items.length>1?'Your regenerated shots':'Your regenerated shot',stage:'Sending your shot to the animator…',expectedSeconds:120*batch.items.length,doneLabel:batch.items.length>1?'Your new shots are ready':'Your new shot is ready',paid:true,long:true,items,resultSelector:'[aria-label="Selected shot version"]',jobId:`shots-${batch.items[0]?.scene.project_id}`},async ctx=>{
-      for(let i=0;i<batch.items.length;i++){
-        const item=batch.items[i];items[i].state='running';ctx.setItems([...items]);ctx.setStage(`Animating shot ${item.scene.scene_order+1} · ${i+1} of ${batch.items.length}…`);
-        const started=await animate({data:{sceneId:item.scene.id,model,requestKey:crypto.randomUUID(),revision:item.q.revision,confirmedCredits:item.q.customerCredits??0}});
-        // One explicitly confirmed batch, sequential provider submissions; never retry a lost or failed job.
-        const deadline=Date.now()+15*60*1000;
+      await gen.run({slot:'shots',inline:true,exact:true,note:'Progress advances as shots finish. Shots run one at a time and keep going if you leave this page.',title:batch.items.length>1?'Your regenerated shots':'Your regenerated shot',stage:'Sending your shots to the animator…',expectedSeconds:180*batch.items.length,doneLabel:batch.items.length>1?'Your new shots are ready':'Your new shot is ready',paid:true,long:true,items,resultSelector:'[aria-label="Selected shot version"]',jobId:`shots-${pid}`},async ctx=>{
+        // One explicitly confirmed batch saved as the video's queue; the server submits each shot in turn and never retries a lost or failed job.
+        await queueAll({data:{projectId:pid,model,items:batch.items.map(i=>({sceneId:i.scene.id,revision:i.q.revision,confirmedCredits:i.q.customerCredits??0}))}});
+        const deadline=Date.now()+15*60*1000*batch.items.length;
         while(true){
-          await new Promise(resolve=>setTimeout(resolve,8000));await recover();
-          const latest=await load({data:{projectId:item.scene.project_id}});
-          const a=latest.attempts.find(a=>a.id===started.attemptId);await refresh();
-          ctx.setStage(a?.status==='queued'?`Shot ${item.scene.scene_order+1} is queued`:a?.status==='collecting'?`Saving shot ${item.scene.scene_order+1}`:`Animating shot ${item.scene.scene_order+1} · ${i+1} of ${batch.items.length}`);
-          if(a?.status==='completed'){items[i].state='done';ctx.setItems([...items]);break;}
-          if(a?.status==='failed'||a?.status==='submission_unknown'){items[i].state='failed';ctx.setItems([...items]);}
-          if(a?.status==='failed'||a?.status==='submission_unknown')throw new Error(friendlyVideoError(a.failure_reason)??'Shot stopped. Your previous versions are safe.');
-          if(Date.now()>deadline)throw new Error('Shot is still processing. Reopen this video to collect it; remaining shots were not charged.');
+          await new Promise(resolve=>setTimeout(resolve,8000));await recover().catch(()=>{});
+          const latest=await load({data:{projectId:pid}});await refresh();
+          const queue=((latest.selected as any)?.animation_queue??{}) as {items?:{sceneId:string}[];error?:string|null};
+          const waiting=(queue.items??[]).map(i=>i.sceneId);let failure:string|null|undefined;
+          batch.items.forEach((item,i)=>{
+            const a=latest.attempts.find(a=>a.scene_id===item.scene.id&&a.operation==='animate'&&!before.has(a.id));
+            const state=a?.status==='completed'?'done':a&&['failed','refunded','submission_unknown'].includes(a.status)?'failed':a?'running':waiting.includes(item.scene.id)?'waiting':'failed';
+            if(state==='failed')failure??=a?.failure_reason;
+            items[i]!.state=state;
+          });
+          ctx.setItems([...items]);
+          const live=items.findIndex(i=>i.state==='running'),done=items.filter(i=>i.state==='done').length;
+          ctx.setStage(live>=0?`Animating ${items[live]!.label.toLowerCase()} · ${done} of ${items.length} ready`:'Starting the next shot…');
+          if(done===items.length)break;
+          if(!items.some(i=>i.state==='running'||i.state==='waiting'))throw new Error(friendlyVideoError(failure??undefined)??queue.error??'A shot stopped. Your previous versions are safe.');
+          if(Date.now()>deadline)throw new Error('Your shots are still processing and will keep going. Reopen this video to see them.');
         }
-      }
       });
       setProgress('New shots saved. Re-assemble to update your video.');
     }catch(e){setProgress('Stopped; previous versions are safe. Reopen this video to check the current shot.');throw e;}
